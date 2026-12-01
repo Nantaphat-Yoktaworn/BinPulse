@@ -15,8 +15,8 @@ const DEMO_ACCOUNTS = [
     roleBadge: 'SUPER_ADMIN',
     badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
     email: 'admin@binpulse.io',
-    descEn: 'Platform Owner — Manage Sites & Factory Hardware Stock',
-    descTh: 'ผู้ดูแลระบบสูงสุด — จัดการไซต์และคลังอุปกรณ์เซนเซอร์',
+    descEn: 'Platform Owner — Manage All Sites & Assign Site Admins',
+    descTh: 'ผู้ดูแลระบบสูงสุด — จัดการไซต์ทั้งหมดและกำหนดผู้ดูแลไซต์',
   },
   {
     roleBadge: 'SITE_ADMIN (BU)',

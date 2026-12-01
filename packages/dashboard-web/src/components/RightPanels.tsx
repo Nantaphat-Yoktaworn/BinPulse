@@ -4,7 +4,6 @@ import {
   Radio,
   Bell,
   Settings,
-  Package,
   CheckCircle2,
   SkipForward,
   Trash2,
@@ -65,7 +64,7 @@ export const RightPanels: React.FC<Props> = ({
   const canConfigSite = user.role === 'SUPER_ADMIN' || user.role === 'SITE_ADMIN';
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
 
-  const [activeTab, setActiveTab] = useState<'route' | 'wsn' | 'alerts' | 'config' | 'stock'>('route');
+  const [activeTab, setActiveTab] = useState<'route' | 'wsn' | 'alerts' | 'config'>('route');
 
   // Route Planning Controls
   const [shiftWindowHours, setShiftWindowHours] = useState<number>(6);
@@ -92,10 +91,6 @@ export const RightPanels: React.FC<Props> = ({
   const [newUserRole, setNewUserRole] = useState<UserRole>('COLLECTOR');
   const [newUserTruckId, setNewUserTruckId] = useState('');
 
-  // Super Admin Overview
-  const [platformStats, setPlatformStats] = useState<any>(null);
-  const [batchLoading, setBatchLoading] = useState(false);
-
   useEffect(() => {
     setWebhookUrl(site.webhookUrl ?? '');
     setFullThreshold(site.fullThresholdPct);
@@ -114,12 +109,7 @@ export const RightPanels: React.FC<Props> = ({
         .then((r) => setSiteUsers(r.users))
         .catch(() => {});
     }
-    if (activeTab === 'stock' && isSuperAdmin) {
-      apiFetch(`/api/admin/overview`)
-        .then((r) => setPlatformStats(r.stats))
-        .catch(() => {});
-    }
-  }, [activeTab, site.id, canConfigSite, isSuperAdmin]);
+  }, [activeTab, site.id, canConfigSite]);
 
   const openAlertsCount = alerts.filter((a) => a.status !== 'resolved').length;
 
@@ -237,20 +227,6 @@ export const RightPanels: React.FC<Props> = ({
           >
             <Settings className="w-3.5 h-3.5" />
             {tr(lang, 'Site Config', 'ตั้งค่าไซต์')}
-          </button>
-        )}
-
-        {isSuperAdmin && (
-          <button
-            onClick={() => setActiveTab('stock')}
-            className={`flex-1 py-2.5 flex items-center justify-center gap-1 border-b-2 transition ${
-              activeTab === 'stock'
-                ? 'border-purple-400 text-purple-300 bg-slate-900'
-                : 'border-transparent text-purple-400/80 hover:text-purple-200'
-            }`}
-          >
-            <Package className="w-3.5 h-3.5" />
-            {tr(lang, 'Stock', 'คลัง')}
           </button>
         )}
       </div>
@@ -924,70 +900,6 @@ export const RightPanels: React.FC<Props> = ({
                   + {tr(lang, 'Create & Assign Staff Account', 'สร้างบัญชีผู้ใช้งานประจำไซต์')}
                 </button>
               </form>
-            </div>
-          </div>
-        )}
-
-        {/* ================= TAB 5: SUPER_ADMIN ONLY — FACTORY HARDWARE INVENTORY ================= */}
-        {activeTab === 'stock' && isSuperAdmin && (
-          <div className="space-y-4">
-            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5">
-              <h4 className="font-bold text-white">Factory Hardware Provisioning (Ship to Site)</h4>
-              <p className="text-[11px] text-slate-400">
-                Allocate pre-flashed RAK3172 pods or RAK7289V2 gateways into{' '}
-                <strong className="text-slate-200">{site.nameEn}</strong> unassigned stock:
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  disabled={batchLoading}
-                  onClick={async () => {
-                    setBatchLoading(true);
-                    await apiFetch('/api/admin/inventory/batch', {
-                      method: 'POST',
-                      body: JSON.stringify({ siteId: site.id, deviceType: 'sensor_pod', quantity: 5 }),
-                    });
-                    const r = await apiFetch('/api/admin/overview');
-                    setPlatformStats(r.stats);
-                    setBatchLoading(false);
-                  }}
-                  className="py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-semibold"
-                >
-                  + Ship 5 Sensor Pods
-                </button>
-                <button
-                  disabled={batchLoading}
-                  onClick={async () => {
-                    setBatchLoading(true);
-                    await apiFetch('/api/admin/inventory/batch', {
-                      method: 'POST',
-                      body: JSON.stringify({ siteId: site.id, deviceType: 'gateway', quantity: 2 }),
-                    });
-                    const r = await apiFetch('/api/admin/overview');
-                    setPlatformStats(r.stats);
-                    setBatchLoading(false);
-                  }}
-                  className="py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-semibold"
-                >
-                  + Ship 2 Gateways
-                </button>
-              </div>
-
-              {platformStats && (
-                <div className="grid grid-cols-3 gap-2 pt-2 text-center">
-                  <div className="p-2 rounded-lg bg-slate-900">
-                    <div className="font-bold text-white">{platformStats.totalSites}</div>
-                    <div className="text-[10px] text-slate-400">Tenants</div>
-                  </div>
-                  <div className="p-2 rounded-lg bg-slate-900">
-                    <div className="font-bold text-emerald-400">{platformStats.totalBins}</div>
-                    <div className="text-[10px] text-slate-400">Active Pods</div>
-                  </div>
-                  <div className="p-2 rounded-lg bg-slate-900">
-                    <div className="font-bold text-purple-300">{platformStats.unassignedInventory}</div>
-                    <div className="text-[10px] text-slate-400">Spare Stock</div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         )}
