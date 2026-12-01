@@ -93,12 +93,14 @@ export const App: React.FC = () => {
 
   // Live Truck GPS / Demo Drive State
   const [gpsMode, setGpsMode] = useState<'device_gps' | 'simulated'>('device_gps');
+  const [mapStyle, setMapStyle] = useState<'dark' | 'street' | 'satellite'>('dark');
   const [gpsStatusNote, setGpsStatusNote] = useState<string>('');
   const [truckCoords, setTruckCoords] = useState<LatLng | null>(null);
   const [truckHeading, setTruckHeading] = useState<number>(0);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const baseTileRef = useRef<L.TileLayer | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const binsLayerRef = useRef<L.LayerGroup | null>(null);
   const truckMarkerRef = useRef<L.Marker | null>(null);
@@ -348,8 +350,9 @@ export const App: React.FC = () => {
       zoomControl: false,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    baseTileRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OSM',
+      maxNativeZoom: 19,
       maxZoom: 20,
     }).addTo(map);
 
@@ -360,9 +363,28 @@ export const App: React.FC = () => {
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      baseTileRef.current = null;
       truckMarkerRef.current = null;
     };
   }, [user, site?.id]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    if (baseTileRef.current) map.removeLayer(baseTileRef.current);
+    baseTileRef.current =
+      mapStyle === 'satellite'
+        ? L.tileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            { attribution: '&copy; Esri', maxNativeZoom: 18, maxZoom: 20 }
+          ).addTo(map)
+        : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OSM',
+            maxNativeZoom: 19,
+            maxZoom: 20,
+          }).addTo(map);
+    baseTileRef.current.bringToBack();
+  }, [mapStyle]);
 
   // Draw Route Polyline + Depot
   useEffect(() => {
@@ -692,7 +714,10 @@ export const App: React.FC = () => {
     /* ================ FULL-SCREEN COLLECTOR MAP SCREEN ================ */
     <div className="relative w-full h-full bg-slate-950 overflow-hidden">
       {/* Full-Screen Leaflet Map */}
-      <div ref={mapContainerRef} className="w-full h-full" />
+      <div
+        ref={mapContainerRef}
+        className={`w-full h-full ${mapStyle === 'dark' ? 'pwa-dark-osm' : ''}`}
+      />
 
       {/* Top Floating HUD Bar */}
       <div className="absolute top-3 left-3 right-3 z-[500] space-y-2 pointer-events-none">
@@ -719,6 +744,18 @@ export const App: React.FC = () => {
             >
               <LocateFixed className="w-3.5 h-3.5" />
               {gpsMode === 'device_gps' ? 'GPS' : 'Demo Drive'}
+            </button>
+
+            <button
+              onClick={() =>
+                setMapStyle((prev) =>
+                  prev === 'dark' ? 'street' : prev === 'street' ? 'satellite' : 'dark'
+                )
+              }
+              title="Switch Map Layer (Dark / Street / Satellite)"
+              className="px-2 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-[11px] font-bold"
+            >
+              {mapStyle === 'dark' ? '🌙' : mapStyle === 'street' ? '🗺️' : '🛰️'}
             </button>
 
             <button

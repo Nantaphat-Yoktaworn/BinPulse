@@ -1,4 +1,4 @@
-const CACHE_NAME = 'binpulse-collector-pwa-v1';
+const CACHE_NAME = 'binpulse-collector-pwa-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

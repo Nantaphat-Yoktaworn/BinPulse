@@ -43,11 +43,13 @@ export const InteractiveMap: React.FC<Props> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const baseTileRef = useRef<L.TileLayer | null>(null);
   const rfLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const truckLayerRef = useRef<L.LayerGroup | null>(null);
   const lastSiteIdRef = useRef<string | null>(null);
+  const [mapStyle, setMapStyle] = React.useState<'dark' | 'street' | 'satellite'>('dark');
 
   const placementRef = useRef(placementMode);
   placementRef.current = placementMode;
@@ -64,8 +66,9 @@ export const InteractiveMap: React.FC<Props> = ({
     });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    baseTileRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxNativeZoom: 19,
       maxZoom: 20,
     }).addTo(map);
 
@@ -89,8 +92,35 @@ export const InteractiveMap: React.FC<Props> = ({
     return () => {
       map.remove();
       mapRef.current = null;
+      baseTileRef.current = null;
     };
   }, []);
+
+  // Switch between Free OSM (Dark / Street) and Free Esri World Satellite Imagery
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (baseTileRef.current) {
+      map.removeLayer(baseTileRef.current);
+    }
+    if (mapStyle === 'satellite') {
+      baseTileRef.current = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: '&copy; Esri World Imagery',
+          maxNativeZoom: 18,
+          maxZoom: 20,
+        }
+      ).addTo(map);
+    } else {
+      baseTileRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxNativeZoom: 19,
+        maxZoom: 20,
+      }).addTo(map);
+    }
+    baseTileRef.current.bringToBack();
+  }, [mapStyle]);
 
   // Fly smoothly when switching sites
   useEffect(() => {
@@ -391,8 +421,32 @@ export const InteractiveMap: React.FC<Props> = ({
     <div className="relative w-full h-full">
       <div
         ref={containerRef}
-        className={`w-full h-full ${placementMode !== 'none' ? 'cursor-crosshair' : ''}`}
+        className={`w-full h-full ${mapStyle === 'dark' ? 'map-dark-osm' : ''} ${
+          placementMode !== 'none' ? 'cursor-crosshair' : ''
+        }`}
       />
+
+      {/* Map Style Switcher (Dark OSM / Light Street OSM / Esri Satellite) */}
+      <div className="absolute top-3 right-3 z-[450] bg-slate-900/95 backdrop-blur border border-slate-700 rounded-xl p-1 flex items-center gap-1 text-[11px] shadow-lg">
+        {(
+          [
+            { id: 'dark', label: tr(lang, '🌙 Dark', '🌙 มืด') },
+            { id: 'street', label: tr(lang, '🗺️ Street', '🗺️ ถนน') },
+            { id: 'satellite', label: tr(lang, '🛰️ Satellite', '🛰️ ดาวเทียม') },
+          ] as const
+        ).map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setMapStyle(s.id)}
+            className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+              mapStyle === s.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
 
       {/* Placement Mode Banner */}
       {placementMode !== 'none' && (

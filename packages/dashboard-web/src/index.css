@@ -14,6 +14,10 @@ body,
   font-family: inherit;
 }
 
+.map-dark-osm .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(92%);
+}
+
 @keyframes pulseRing {
   0% {
     transform: scale(0.92);
