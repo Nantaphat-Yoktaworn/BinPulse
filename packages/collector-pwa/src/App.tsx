@@ -14,16 +14,15 @@ import {
   Truck as TruckIcon,
   X,
 } from 'lucide-react';
-import {
-  haversineKm,
-  type AuthUser,
-  type Bin,
-  type LatLng,
-  type RoutePlan,
-  type RouteStop,
-  type RouteSummary,
-  type Site,
-  type Truck,
+import type {
+  AuthUser,
+  Bin,
+  LatLng,
+  RoutePlan,
+  RouteStop,
+  RouteSummary,
+  Site,
+  Truck,
 } from '@binpulse/shared';
 import {
   buildCollectorWsUrl,
@@ -51,15 +50,6 @@ const DRIVER_DEMO_ACCOUNTS = [
   },
 ];
 
-function computeBearingDeg(from: LatLng, to: LatLng): number {
-  const dLon = ((to.lng - from.lng) * Math.PI) / 180;
-  const lat1 = (from.lat * Math.PI) / 180;
-  const lat2 = (to.lat * Math.PI) / 180;
-  const y = Math.sin(dLon) * Math.cos(lat2);
-  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-}
-
 export const App: React.FC = () => {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('binpulse_pwa_lang') === 'th' ? 'th' : 'en'));
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -81,8 +71,7 @@ export const App: React.FC = () => {
   const [busyAction, setBusyAction] = useState(false);
   const [offlineCount, setOfflineCount] = useState(() => getOfflineQueue().length);
 
-  // Live Truck GPS / Demo Drive State
-  const [gpsMode, setGpsMode] = useState<'device_gps' | 'simulated'>('device_gps');
+  // Live Truck GPS State
   const [gpsStatusNote, setGpsStatusNote] = useState<string>('');
   const [truckCoords, setTruckCoords] = useState<LatLng | null>(null);
   const [truckHeading, setTruckHeading] = useState<number>(0);
@@ -93,7 +82,6 @@ export const App: React.FC = () => {
   const binsLayerRef = useRef<L.LayerGroup | null>(null);
   const truckMarkerRef = useRef<L.Marker | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
-  const demoVertexIdxRef = useRef<number>(0);
 
   const toggleLang = () => {
     setLang((prev) => {
@@ -246,11 +234,11 @@ export const App: React.FC = () => {
     [site, myTruck, myTrip?.id]
   );
 
-  // Mode 1: Real Smartphone Geolocation Watch
+  // Real Smartphone Geolocation Watch
   useEffect(() => {
-    if (!user || !site || gpsMode !== 'device_gps') return;
+    if (!user || !site) return;
     if (!('geolocation' in navigator)) {
-      setGpsStatusNote(tr(lang, 'GPS unavailable — switch to Demo Drive', 'ไม่พบ GPS — ใช้โหมดจำลองขับแทน'));
+      setGpsStatusNote(tr(lang, 'GPS unavailable on this device', 'อุปกรณ์นี้ไม่รองรับ GPS'));
       return;
     }
 
@@ -266,67 +254,14 @@ export const App: React.FC = () => {
           'device_gps'
         );
       },
-      (err) => {
-        // E.g. non-HTTPS origin on mobile Safari/Chrome or denied permission
-        setGpsStatusNote(
-          window.location.protocol !== 'https:' && window.location.hostname !== 'localhost'
-            ? tr(lang, 'Phone requires HTTPS for real GPS — tap Demo Drive!', 'มือถือต้องใช้ HTTPS สำหรับ GPS จริง — กดโหมดจำลองขับได้เลย!')
-            : err.message
-        );
+      () => {
+        setGpsStatusNote('');
       },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 8000 }
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [user, site, gpsMode, broadcastTruckPos, lang]);
-
-  // Mode 2: Smooth Classroom "Demo Drive" along OSRM Street Polyline, pausing at each pending Trash Can!
-  useEffect(() => {
-    if (!user || !site || gpsMode !== 'simulated') return;
-
-    const poly = myTrip?.polylineCoords ?? [];
-    if (poly.length < 2) {
-      // Gently idle at depot if no active route yet
-      broadcastTruckPos({ lat: site.depotLat, lng: site.depotLng }, 0, 'simulated');
-      return;
-    }
-
-    const nextPendingStop = myTrip?.stops.find((s) => s.status === 'pending');
-
-    const interval = setInterval(() => {
-      const idx = demoVertexIdxRef.current % poly.length;
-      const [lat, lng] = poly[idx];
-      const currentPt = { lat, lng };
-
-      // Pause right beside the next pending trash can (< 38m) so presenter can tap & collect it!
-      if (
-        nextPendingStop &&
-        nextPendingStop.lat != null &&
-        nextPendingStop.lng != null &&
-        haversineKm(currentPt, { lat: nextPendingStop.lat, lng: nextPendingStop.lng }) * 1000 < 38
-      ) {
-        setGpsStatusNote(
-          tr(lang, `Arrived at ${nextPendingStop.binCode} — Tap bin to collect!`, `ถึงจุด ${nextPendingStop.binCode} แล้ว — แตะถังเพื่อกดเก็บ!`)
-        );
-        broadcastTruckPos(currentPt, truckHeading, 'simulated');
-        return;
-      }
-
-      const nextIdx = (idx + 1) % poly.length;
-      const nextPt = { lat: poly[nextIdx][0], lng: poly[nextIdx][1] };
-      const bearing = computeBearingDeg(currentPt, nextPt);
-      demoVertexIdxRef.current = nextIdx;
-      setGpsStatusNote(tr(lang, 'Driving along street route...', 'กำลังขับตามเส้นทางถนน...'));
-      broadcastTruckPos(nextPt, bearing, 'simulated');
-    }, 1100);
-
-    return () => clearInterval(interval);
-  }, [user, site, gpsMode, myTrip, broadcastTruckPos, truckHeading, lang]);
-
-  // Reset Demo Drive cursor when a new route starts
-  useEffect(() => {
-    demoVertexIdxRef.current = 0;
-  }, [activeRoute?.id]);
+  }, [user, site, broadcastTruckPos, lang]);
 
   // Initialize Full-Screen Leaflet Map once logged in
   useEffect(() => {
@@ -699,18 +634,10 @@ export const App: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Real GPS vs Classroom Demo Drive Toggle */}
-            <button
-              onClick={() => setGpsMode((m) => (m === 'device_gps' ? 'simulated' : 'device_gps'))}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border flex items-center gap-1 ${
-                gpsMode === 'simulated'
-                  ? 'bg-sky-500 text-slate-950 border-sky-300'
-                  : 'bg-slate-950 text-emerald-300 border-emerald-500/40'
-              }`}
-            >
+            <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-950 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
               <LocateFixed className="w-3.5 h-3.5" />
-              {gpsMode === 'device_gps' ? 'GPS' : 'Demo Drive'}
-            </button>
+              GPS
+            </span>
 
             <button
               onClick={toggleLang}

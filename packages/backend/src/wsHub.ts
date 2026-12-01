@@ -3,7 +3,6 @@ import type {
   AuthUser,
   LiveMqttPacketView,
   LiveTruckPosition,
-  SimulationState,
 } from '@binpulse/shared';
 
 interface ConnectedClient {
@@ -14,30 +13,9 @@ interface ConnectedClient {
 
 const clients = new Set<ConnectedClient>();
 
-// Recent MQTT packet ring buffer per site (max 50 packets per site)
 const recentPacketsBySite = new Map<string, LiveMqttPacketView[]>();
 const recentGlobalPackets: LiveMqttPacketView[] = [];
-
-// Live truck positions keyed by truckId
 const liveTruckPositions = new Map<string, LiveTruckPosition>();
-
-let latestSimState: SimulationState = {
-  running: true,
-  speedMultiplier: 1,
-  virtualTimeIso: new Date().toISOString(),
-  totalPacketsPublished: 0,
-  activeLunchRushUntilIso: null,
-};
-
-export function getLatestSimState(): SimulationState {
-  return latestSimState;
-}
-
-export function updateSimState(state: Partial<SimulationState>): SimulationState {
-  latestSimState = { ...latestSimState, ...state };
-  broadcastToSuperAdmins({ type: 'sim:state', data: latestSimState });
-  return latestSimState;
-}
 
 export function recordRecentPacket(pkt: LiveMqttPacketView): void {
   const siteList = recentPacketsBySite.get(pkt.siteId) ?? [];
@@ -89,7 +67,6 @@ export function registerWsClient(
   };
   clients.add(client);
 
-  // Send initial snapshot
   if (allowedSite) {
     safeSend(socket, {
       type: 'ws:init',
@@ -97,7 +74,6 @@ export function registerWsClient(
         siteId: allowedSite,
         recentPackets: getRecentPacketsForSite(allowedSite).slice(0, 25),
         truckPositions: getLiveTruckPositionsForSite(allowedSite),
-        simState: user.role === 'SUPER_ADMIN' ? latestSimState : undefined,
       },
     });
   } else if (user.role === 'SUPER_ADMIN') {
@@ -107,7 +83,6 @@ export function registerWsClient(
         siteId: null,
         recentPackets: recentGlobalPackets.slice(0, 25),
         truckPositions: Array.from(liveTruckPositions.values()),
-        simState: latestSimState,
       },
     });
   }
@@ -142,14 +117,6 @@ export function broadcastToSite(siteId: string, event: { type: string; data: unk
           (!client.subscribedSiteId || client.subscribedSiteId === siteId);
 
     if (canReceive) {
-      safeSend(client.socket, event);
-    }
-  }
-}
-
-export function broadcastToSuperAdmins(event: { type: string; data: unknown }): void {
-  for (const client of clients) {
-    if (client.user.role === 'SUPER_ADMIN') {
       safeSend(client.socket, event);
     }
   }

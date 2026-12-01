@@ -6,17 +6,15 @@
   "workspaces": [
     "packages/shared",
     "packages/backend",
-    "packages/simulator",
     "packages/dashboard-web",
     "packages/collector-pwa"
   ],
   "scripts": {
     "build:shared": "npm --workspace=@binpulse/shared run build",
     "build:backend": "npm --workspace=@binpulse/backend run build",
-    "build:simulator": "npm --workspace=@binpulse/simulator run build",
     "build:dashboard": "npm --workspace=@binpulse/dashboard-web run build",
     "build:collector": "npm --workspace=@binpulse/collector-pwa run build",
-    "build": "npm run build:shared && npm run build:backend && npm run build:simulator && npm run build:dashboard && npm run build:collector",
+    "build": "npm run build:shared && npm run build:backend && npm run build:dashboard && npm run build:collector",
     "test": "npm --workspace=@binpulse/shared run test"
   }
 }

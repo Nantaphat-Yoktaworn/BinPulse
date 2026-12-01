@@ -193,7 +193,7 @@ export const AddBinModal: React.FC<AddBinModalProps> = ({
                   className="flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300"
                 >
                   <Sparkles className="w-3 h-3" />
-                  {tr(lang, 'Generate Virtual Pod Keys', 'สุ่มรหัสเซนเซอร์จำลอง')}
+                  {tr(lang, 'Generate OTAA Keys', 'สร้างรหัส OTAA ใหม่')}
                 </button>
               </div>
               <div>

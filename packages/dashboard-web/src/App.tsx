@@ -23,7 +23,6 @@ import type {
   LiveMqttPacketView,
   LiveTruckPosition,
   RoutePlan,
-  SimulationState,
   Site,
   Truck,
 } from '@binpulse/shared';
@@ -51,7 +50,6 @@ export const App: React.FC = () => {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [recentPackets, setRecentPackets] = useState<LiveMqttPacketView[]>([]);
   const [truckPositions, setTruckPositions] = useState<LiveTruckPosition[]>([]);
-  const [simState, setSimState] = useState<SimulationState | null>(null);
 
   // Map UI State
   const [showRfCoverage, setShowRfCoverage] = useState(true);
@@ -141,12 +139,6 @@ export const App: React.FC = () => {
           if (msg.type === 'ws:init' || msg.type === 'ws:site_switched') {
             if (Array.isArray(msg.data.recentPackets)) setRecentPackets(msg.data.recentPackets);
             if (Array.isArray(msg.data.truckPositions)) setTruckPositions(msg.data.truckPositions);
-            if (msg.data.simState) setSimState(msg.data.simState);
-            return;
-          }
-
-          if (msg.type === 'sim:state') {
-            setSimState(msg.data);
             return;
           }
 
@@ -681,7 +673,6 @@ export const App: React.FC = () => {
             activeRoute={activeRoute}
             alerts={alerts}
             recentPackets={recentPackets}
-            simState={simState}
             onRefreshOverview={() => loadSiteOverview(currentSite.id)}
             onSelectBin={(id) => setSelectedBinId(id)}
           />

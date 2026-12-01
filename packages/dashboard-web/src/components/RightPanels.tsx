@@ -4,16 +4,10 @@ import {
   Radio,
   Bell,
   Settings,
-  Zap,
+  Package,
   CheckCircle2,
   SkipForward,
   Trash2,
-  Play,
-  Pause,
-  Flame,
-  BatteryWarning,
-  Utensils,
-  RotateCcw,
   Plus,
   Send,
   Users,
@@ -26,7 +20,6 @@ import type {
   Gateway,
   LiveMqttPacketView,
   RoutePlan,
-  SimulationState,
   Site,
   Truck,
   UserRole,
@@ -52,7 +45,6 @@ interface Props {
   activeRoute: RoutePlan | null;
   alerts: AlertItem[];
   recentPackets: LiveMqttPacketView[];
-  simState: SimulationState | null;
   onRefreshOverview: () => void;
   onSelectBin: (binId: string) => void;
 }
@@ -61,21 +53,19 @@ export const RightPanels: React.FC<Props> = ({
   lang,
   user,
   site,
-  bins,
   gateways,
   trucks,
   collectors,
   activeRoute,
   alerts,
   recentPackets,
-  simState,
   onRefreshOverview,
   onSelectBin,
 }) => {
   const canConfigSite = user.role === 'SUPER_ADMIN' || user.role === 'SITE_ADMIN';
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
 
-  const [activeTab, setActiveTab] = useState<'route' | 'wsn' | 'alerts' | 'config' | 'sim'>('route');
+  const [activeTab, setActiveTab] = useState<'route' | 'wsn' | 'alerts' | 'config' | 'stock'>('route');
 
   // Route Planning Controls
   const [shiftWindowHours, setShiftWindowHours] = useState<number>(6);
@@ -124,7 +114,7 @@ export const RightPanels: React.FC<Props> = ({
         .then((r) => setSiteUsers(r.users))
         .catch(() => {});
     }
-    if (activeTab === 'sim' && isSuperAdmin) {
+    if (activeTab === 'stock' && isSuperAdmin) {
       apiFetch(`/api/admin/overview`)
         .then((r) => setPlatformStats(r.stats))
         .catch(() => {});
@@ -191,16 +181,6 @@ export const RightPanels: React.FC<Props> = ({
     onRefreshOverview();
   };
 
-  const sendSimCmd = async (cmd: Record<string, any>) => {
-    await apiFetch('/api/admin/sim/command', {
-      method: 'POST',
-      body: JSON.stringify({ siteId: site.id, ...cmd }),
-    });
-    if (cmd.action === 'reset_site_bins') {
-      setTimeout(onRefreshOverview, 400);
-    }
-  };
-
   return (
     <aside className="w-full lg:w-[430px] xl:w-[460px] h-full bg-slate-900 border-l border-slate-800 flex flex-col overflow-hidden">
       {/* Navigation Tabs */}
@@ -262,15 +242,15 @@ export const RightPanels: React.FC<Props> = ({
 
         {isSuperAdmin && (
           <button
-            onClick={() => setActiveTab('sim')}
+            onClick={() => setActiveTab('stock')}
             className={`flex-1 py-2.5 flex items-center justify-center gap-1 border-b-2 transition ${
-              activeTab === 'sim'
+              activeTab === 'stock'
                 ? 'border-purple-400 text-purple-300 bg-slate-900'
                 : 'border-transparent text-purple-400/80 hover:text-purple-200'
             }`}
           >
-            <Zap className="w-3.5 h-3.5" />
-            {tr(lang, 'Sim', 'จำลอง')}
+            <Package className="w-3.5 h-3.5" />
+            {tr(lang, 'Stock', 'คลัง')}
           </button>
         )}
       </div>
@@ -948,120 +928,13 @@ export const RightPanels: React.FC<Props> = ({
           </div>
         )}
 
-        {/* ================= TAB 5: SUPER_ADMIN ONLY — SIMULATOR GOD-MODE & FACTORY INVENTORY ================= */}
-        {activeTab === 'sim' && isSuperAdmin && (
+        {/* ================= TAB 5: SUPER_ADMIN ONLY — FACTORY HARDWARE INVENTORY ================= */}
+        {activeTab === 'stock' && isSuperAdmin && (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-2xl bg-purple-950/30 border border-purple-500/40 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-sm text-purple-200 flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-purple-400" />
-                  Simulator God-Mode (SUPER_ADMIN Only)
-                </h3>
-                <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-200">
-                  Hidden from Customers
-                </span>
-              </div>
-
-              <div className="text-[11px] text-slate-300 flex items-center justify-between bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
-                <span>
-                  Virtual Clock:{' '}
-                  <strong className="font-mono text-purple-300">
-                    {simState ? new Date(simState.virtualTimeIso).toLocaleString() : 'Syncing...'}
-                  </strong>
-                </span>
-                <span className="font-mono text-emerald-400">
-                  {simState?.totalPacketsPublished ?? 0} pkts
-                </span>
-              </div>
-
-              {/* Clock Speed */}
-              <div className="space-y-1">
-                <label className="text-[11px] text-slate-400">Simulation Clock Speed</label>
-                <div className="grid grid-cols-4 gap-1.5">
-                  <button
-                    onClick={() => sendSimCmd({ action: 'toggle_pause' })}
-                    className={`py-1.5 rounded-lg font-bold flex items-center justify-center gap-1 border ${
-                      simState && !simState.running
-                        ? 'bg-amber-500 text-slate-950 border-amber-400'
-                        : 'bg-slate-900 text-slate-300 border-slate-700'
-                    }`}
-                  >
-                    {simState?.running ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                    {simState?.running ? 'Pause' : 'Resume'}
-                  </button>
-                  {([1, 60, 360] as const).map((spd) => (
-                    <button
-                      key={spd}
-                      onClick={() => sendSimCmd({ action: 'set_speed', speedMultiplier: spd })}
-                      className={`py-1.5 rounded-lg font-bold border ${
-                        simState?.running && simState?.speedMultiplier === spd
-                          ? 'bg-purple-500 text-slate-950 border-purple-400'
-                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-purple-400/50'
-                      }`}
-                    >
-                      {spd}×
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Instant Time Warp */}
-              <div className="space-y-1">
-                <label className="text-[11px] text-slate-400">Instant Diurnal Time-Jump ({site.slug})</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[1, 4, 12].map((hrs) => (
-                    <button
-                      key={hrs}
-                      onClick={() => sendSimCmd({ action: 'time_jump', hours: hrs })}
-                      className="py-1.5 rounded-lg bg-slate-900 hover:bg-purple-500/25 border border-slate-700 text-purple-200 font-semibold"
-                    >
-                      +{hrs} {hrs === 1 ? 'Hour' : 'Hours'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Scenario & Anomaly Injectors */}
-              <div className="space-y-1.5 pt-1">
-                <label className="text-[11px] text-slate-400">Live Presentation Event Injectors</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => sendSimCmd({ action: 'lunch_rush' })}
-                    className="p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 font-semibold flex items-center gap-1.5"
-                  >
-                    <Utensils className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Canteen Lunch Rush</span>
-                  </button>
-                  <button
-                    onClick={() => sendSimCmd({ action: 'inject_fire' })}
-                    className="p-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-200 font-semibold flex items-center gap-1.5"
-                  >
-                    <Flame className="w-4 h-4 text-red-400 shrink-0" />
-                    <span>Bin Fire (&gt;68°C)</span>
-                  </button>
-                  <button
-                    onClick={() => sendSimCmd({ action: 'inject_low_battery' })}
-                    className="p-2.5 rounded-xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-500/40 text-yellow-200 font-semibold flex items-center gap-1.5"
-                  >
-                    <BatteryWarning className="w-4 h-4 text-yellow-400 shrink-0" />
-                    <span>Low Battery (3.1V)</span>
-                  </button>
-                  <button
-                    onClick={() => sendSimCmd({ action: 'reset_site_bins' })}
-                    className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold flex items-center gap-1.5"
-                  >
-                    <RotateCcw className="w-4 h-4 text-sky-400 shrink-0" />
-                    <span>Reset Site Bins</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Factory Hardware Batch Allocation */}
             <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5">
               <h4 className="font-bold text-white">Factory Hardware Provisioning (Ship to Site)</h4>
               <p className="text-[11px] text-slate-400">
-                Manufacture &amp; allocate pre-flashed RAK3172 pods or RAK7289V2 gateways into{' '}
+                Allocate pre-flashed RAK3172 pods or RAK7289V2 gateways into{' '}
                 <strong className="text-slate-200">{site.nameEn}</strong> unassigned stock:
               </p>
               <div className="grid grid-cols-2 gap-2">

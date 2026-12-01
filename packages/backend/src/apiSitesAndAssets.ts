@@ -27,7 +27,6 @@ import {
   getLiveTruckPositionsForSite,
   getRecentPacketsForSite,
 } from './wsHub.js';
-import { publishSimulatorCommand } from './mqttWorker.js';
 
 /**
  * Re-evaluates RF link connectivity for all active bins in a site whenever gateways are added, edited, toggled, or deleted.
@@ -165,7 +164,6 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       );
     }
 
-    publishSimulatorCommand({ action: 'reload_topology' });
     return reply.code(201).send({ site });
   });
 
@@ -526,7 +524,6 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       await client.query('COMMIT');
       const createdBin = mapBinRow(ins.rows[0]);
       broadcastToSite(siteId, { type: 'bin:created', data: createdBin });
-      publishSimulatorCommand({ action: 'reload_topology' });
       return reply.code(201).send({ bin: createdBin });
     } catch (err: any) {
       await client.query('ROLLBACK');
@@ -599,7 +596,6 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
 
     const updatedBin = mapBinRow(upd.rows[0]);
     broadcastToSite(siteId, { type: 'bin:updated', data: updatedBin });
-    publishSimulatorCommand({ action: 'reload_topology' });
     return { bin: updatedBin };
   });
 
@@ -621,7 +617,6 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       [del.rows[0].dev_eui]
     );
     broadcastToSite(siteId, { type: 'bin:deleted', data: { binId } });
-    publishSimulatorCommand({ action: 'reload_topology' });
     return { ok: true };
   });
 
@@ -749,7 +744,6 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       await refreshSiteRfLinks(siteId);
       const gw = mapGatewayRow(ins.rows[0]);
       broadcastToSite(siteId, { type: 'gateway:updated', data: gw });
-      publishSimulatorCommand({ action: 'reload_topology' });
       return reply.code(201).send({ gateway: gw });
     } catch (err: any) {
       await client.query('ROLLBACK');
@@ -787,7 +781,6 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     await refreshSiteRfLinks(siteId);
     const gw = mapGatewayRow(upd.rows[0]);
     broadcastToSite(siteId, { type: 'gateway:updated', data: gw });
-    publishSimulatorCommand({ action: 'reload_topology' });
     return { gateway: gw };
   });
 
@@ -806,7 +799,6 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     await pool.query(`UPDATE hardware_inventory SET status = 'unassigned' WHERE eui = $1`, [del.rows[0].gateway_eui]);
     await refreshSiteRfLinks(siteId);
     broadcastToSite(siteId, { type: 'gateway:deleted', data: { gatewayId } });
-    publishSimulatorCommand({ action: 'reload_topology' });
     return { ok: true };
   });
 

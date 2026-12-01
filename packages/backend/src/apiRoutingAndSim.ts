@@ -17,10 +17,9 @@ import {
 import { optimizeTripWithOsrm } from './osrm.js';
 import {
   broadcastToSite,
-  getLatestSimState,
   setLiveTruckPosition,
 } from './wsHub.js';
-import { dispatchAlertAndWebhook, publishSimulatorCommand } from './mqttWorker.js';
+import { dispatchAlertAndWebhook } from './mqttWorker.js';
 
 async function finalizeRouteRecord(routeId: string): Promise<void> {
   // Mark any remaining pending stops as skipped (Route.md Section 4.7)
@@ -347,8 +346,6 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
       [binId]
     );
 
-    publishSimulatorCommand({ action: 'reset_bin', binId });
-
     const updatedBinRes = await pool.query(`SELECT * FROM bins WHERE id = $1`, [binId]);
     if ((updatedBinRes.rowCount ?? 0) > 0) {
       broadcastToSite(siteId, { type: 'bin:collected', data: mapBinRow(updatedBinRes.rows[0]) });
@@ -537,49 +534,6 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
         totalTelemetryRows: telemetryCnt.rows[0].cnt,
         unassignedInventory: invCnt.rows[0].cnt,
       },
-      simState: getLatestSimState(),
     };
-  });
-
-  app.post('/api/admin/sim/command', async (req, reply) => {
-    const actor = requireRoles(req, reply, ['SUPER_ADMIN']);
-    if (!actor) return;
-
-    const body = (req.body ?? {}) as {
-      action:
-        | 'set_speed'
-        | 'toggle_pause'
-        | 'time_jump'
-        | 'lunch_rush'
-        | 'inject_fire'
-        | 'inject_low_battery'
-        | 'reset_site_bins';
-      speedMultiplier?: 1 | 60 | 360;
-      hours?: number;
-      siteId?: string;
-      binId?: string;
-    };
-
-    if (body.action === 'reset_site_bins' && body.siteId) {
-      await pool.query(
-        `UPDATE bins SET
-           fill_pct = CASE
-             WHEN RANDOM() > 0.74 THEN FLOOR(81 + RANDOM() * 14)::int
-             WHEN RANDOM() > 0.52 THEN FLOOR(64 + RANDOM() * 15)::int
-             ELSE FLOOR(14 + RANDOM() * 45)::int
-           END,
-           temp_c = 31.2,
-           vbat_mv = 3590
-         WHERE site_id = $1`,
-        [body.siteId]
-      );
-      await pool.query(`UPDATE alerts SET status = 'resolved', resolved_at = NOW() WHERE site_id = $1 AND status != 'resolved'`, [
-        body.siteId,
-      ]);
-      broadcastToSite(body.siteId, { type: 'site:reload_requested', data: { siteId: body.siteId } });
-    }
-
-    publishSimulatorCommand(body);
-    return { ok: true, forwarded: body };
   });
 }

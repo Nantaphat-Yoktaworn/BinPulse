@@ -69,28 +69,6 @@ services:
         limits:
           memory: 192M
 
-  binpulse-simulator:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: simulator
-    image: binpulse-simulator:latest
-    container_name: binpulse-simulator
-    restart: unless-stopped
-    depends_on:
-      binpulse-api:
-        condition: service_started
-      binpulse-mosquitto:
-        condition: service_started
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-binpulse}:${POSTGRES_PASSWORD:-binpulse_secret}@binpulse-db:5432/${POSTGRES_DB:-binpulse}
-      MQTT_URL: mqtt://binpulse-mosquitto:1883
-      TZ: Asia/Bangkok
-    deploy:
-      resources:
-        limits:
-          memory: 128M
-
   binpulse-dashboard:
     build:
       context: .

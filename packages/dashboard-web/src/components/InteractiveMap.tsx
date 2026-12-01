@@ -396,7 +396,7 @@ export const InteractiveMap: React.FC<Props> = ({
           `<div style="font-size:11px;">
             <strong>${trk.truckName}</strong><br/>
             Driver: ${trk.collectorName ?? 'Assigned Crew'}<br/>
-            Source: ${trk.source === 'device_gps' ? '📡 Live Phone GPS' : '🛣️ Demo Route Drive'}
+            📡 Live GPS
           </div>`,
           { direction: 'top' }
         )

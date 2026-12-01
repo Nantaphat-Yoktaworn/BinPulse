@@ -8,19 +8,12 @@ import {
   type AlertType,
   type ChirpStackUplinkEvent,
   type LiveMqttPacketView,
-  type SimulationState,
   type ZoneType,
 } from '@binpulse/shared';
 import { pool } from './db.js';
-import { broadcastToSite, recordRecentPacket, updateSimState } from './wsHub.js';
+import { broadcastToSite, recordRecentPacket } from './wsHub.js';
 
 const MQTT_URL = process.env.MQTT_URL ?? 'mqtt://localhost:1883';
-let mqttClient: MqttClient | null = null;
-
-export function publishSimulatorCommand(cmd: Record<string, unknown>): void {
-  if (!mqttClient) return;
-  mqttClient.publish('binpulse/sim/command', JSON.stringify(cmd), { qos: 1 });
-}
 
 export async function dispatchAlertAndWebhook(params: {
   siteId: string;
@@ -324,50 +317,15 @@ export function startMqttWorker(): MqttClient {
     clientId: `binpulse-cloud-worker-${Math.random().toString(16).slice(2, 8)}`,
     reconnectPeriod: 2000,
   });
-  mqttClient = client;
 
   client.on('connect', () => {
     console.log(`[mqtt] Connected to broker at ${MQTT_URL}`);
     client.subscribe('application/+/device/+/event/up', { qos: 1 });
-    client.subscribe('binpulse/sim/status', { qos: 0 });
-    client.subscribe('binpulse/sim/deadzone', { qos: 0 });
   });
 
   client.on('message', (topic, message) => {
     try {
       const payloadStr = message.toString('utf8');
-      if (topic === 'binpulse/sim/status') {
-        const status = JSON.parse(payloadStr) as Partial<SimulationState>;
-        updateSimState(status);
-        return;
-      }
-      if (topic === 'binpulse/sim/deadzone') {
-        const info = JSON.parse(payloadStr) as { binId: string; siteId: string; code: string; nameEn: string; devEui: string };
-        pool
-          .query(
-            `UPDATE bins SET network_status = 'dead_zone', last_rssi = NULL, last_snr = NULL, receiving_gateway_ids = '{}' WHERE id = $1`,
-            [info.binId]
-          )
-          .then(() => {
-            broadcastToSite(info.siteId, {
-              type: 'bin:deadzone',
-              data: { binId: info.binId, networkStatus: 'dead_zone' },
-            });
-            return dispatchAlertAndWebhook({
-              siteId: info.siteId,
-              binId: info.binId,
-              binCode: info.code,
-              severity: 'warning',
-              alertType: 'DEAD_ZONE',
-              titleEn: `RF Dead Zone: ${info.code} Out of Gateway Coverage`,
-              titleTh: `จุดอับสัญญาณ LoRaWAN: ${info.code} อยู่นอกรัศมีเกตเวย์`,
-              detail: `No active LoRaWAN Gateway could demodulate uplinks from ${info.nameEn} (${info.devEui}, RSSI < -130 dBm). Add a gateway nearby or check gateway power.`,
-            });
-          })
-          .catch((e) => console.error('[mqtt] deadzone update error:', e));
-        return;
-      }
-
       if (topic.startsWith('application/') && topic.endsWith('/event/up')) {
         const event = JSON.parse(payloadStr) as ChirpStackUplinkEvent;
         handleLoRaUplink(event).catch((err) => console.error('[mqtt] Uplink handling error:', err));
