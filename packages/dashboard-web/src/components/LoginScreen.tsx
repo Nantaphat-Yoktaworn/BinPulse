@@ -82,15 +82,17 @@ export const LoginScreen: React.FC<Props> = ({ lang, onToggleLang, onAuthenticat
         </div>
 
         <div className="flex items-center gap-3">
-          <a
-            href={getCollectorPwaUrl()}
-            target="_blank"
-            rel="noreferrer"
-            className="hidden sm:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-emerald-500/50 text-slate-300"
-          >
-            <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-            {tr(lang, 'Open Collector Mobile PWA (:4522)', 'เปิดแอปคนขับรถเก็บขยะ (:4522)')}
-          </a>
+          {getCollectorPwaUrl() && (
+            <a
+              href={getCollectorPwaUrl()!}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-emerald-500/50 text-slate-300"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+              {tr(lang, 'Open Collector Mobile PWA (:4522)', 'เปิดแอปคนขับรถเก็บขยะ (:4522)')}
+            </a>
+          )}
           <button
             onClick={onToggleLang}
             className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:bg-slate-800"

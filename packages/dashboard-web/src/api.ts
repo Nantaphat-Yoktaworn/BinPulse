@@ -45,7 +45,8 @@ export function buildWsUrl(token: string, siteId?: string | null): string {
   return `${proto}//${window.location.host}/ws?${params.toString()}`;
 }
 
-export function getCollectorPwaUrl(): string {
+export function getCollectorPwaUrl(): string | null {
   const { protocol, hostname } = window.location;
+  if (hostname.endsWith('.trycloudflare.com')) return null;
   return `${protocol}//${hostname}:4522`;
 }

@@ -103,5 +103,29 @@ services:
         limits:
           memory: 48M
 
+  binpulse-tunnel-dashboard:
+    image: cloudflare/cloudflared:latest
+    container_name: binpulse-tunnel-dashboard
+    restart: unless-stopped
+    depends_on:
+      - binpulse-dashboard
+    command: tunnel --no-autoupdate --url http://binpulse-dashboard:80
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  binpulse-tunnel-collector:
+    image: cloudflare/cloudflared:latest
+    container_name: binpulse-tunnel-collector
+    restart: unless-stopped
+    depends_on:
+      - binpulse-collector
+    command: tunnel --no-autoupdate --url http://binpulse-collector:80
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
 volumes:
   binpulse_pgdata:

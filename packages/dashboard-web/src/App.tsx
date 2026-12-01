@@ -396,16 +396,18 @@ export const App: React.FC = () => {
 
         {/* Right User Role Badge + PWA Link + Lang + Logout */}
         <div className="flex items-center gap-2 shrink-0">
-          <a
-            href={getCollectorPwaUrl()}
-            target="_blank"
-            rel="noreferrer"
-            title="Open Mobile Collector Driver PWA (:4522)"
-            className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-sky-500/50 text-sky-300 text-xs"
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>Driver PWA</span>
-          </a>
+          {getCollectorPwaUrl() && (
+            <a
+              href={getCollectorPwaUrl()!}
+              target="_blank"
+              rel="noreferrer"
+              title="Open Mobile Collector Driver PWA (:4522)"
+              className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-sky-500/50 text-sky-300 text-xs"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>Driver PWA</span>
+            </a>
+          )}
 
           <div className="hidden sm:flex flex-col items-end leading-tight px-2">
             <span className="text-xs font-semibold text-white">{user.fullName}</span>
