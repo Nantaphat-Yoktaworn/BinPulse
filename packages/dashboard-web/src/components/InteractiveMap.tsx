@@ -99,6 +99,13 @@ export const InteractiveMap: React.FC<Props> = ({
     };
   }, []);
 
+  // Update crosshair cursor imperatively so React NEVER overwrites Leaflet's own container classes!
+  useEffect(() => {
+    const el = mapRef.current?.getContainer();
+    if (!el) return;
+    el.style.cursor = placementMode !== 'none' ? 'crosshair' : '';
+  }, [placementMode]);
+
   // Fly smoothly when switching sites
   useEffect(() => {
     const map = mapRef.current;
@@ -401,10 +408,7 @@ export const InteractiveMap: React.FC<Props> = ({
 
   return (
     <div className="relative w-full h-full">
-      <div
-        ref={containerRef}
-        className={`w-full h-full ${placementMode !== 'none' ? 'cursor-crosshair' : ''}`}
-      />
+      <div ref={containerRef} className="w-full h-full" />
 
       {/* Placement Mode Banner */}
       {placementMode !== 'none' && (

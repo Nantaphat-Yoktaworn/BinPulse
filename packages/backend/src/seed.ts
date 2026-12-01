@@ -25,31 +25,23 @@ interface SeedBinSpec {
 }
 
 const BU_CAMPUS_BINS: SeedBinSpec[] = [
-  { code: 'BU-DMD-01', nameEn: 'BU Diamond Building — Front Plaza', nameTh: 'ตึกเพชร (BU Diamond) — ลานหน้าตึก', lat: 14.0395, lng: 100.6153, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 84 },
-  { code: 'BU-DMD-02', nameEn: 'BU Diamond Building — Atrium Dropoff', nameTh: 'ตึกเพชร — จุดรับส่งผู้โดยสาร', lat: 14.0391, lng: 100.6149, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 42 },
-  { code: 'BU-CAN-01', nameEn: 'Main Canteen 1 — Beverage Zone', nameTh: 'โรงอาหารกลาง 1 — โซนเครื่องดื่ม', lat: 14.0396, lng: 100.6132, zoneType: 'canteen', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 89 },
-  { code: 'BU-CAN-02', nameEn: 'Main Canteen 1 — Dish Return', nameTh: 'โรงอาหารกลาง 1 — จุดเก็บจาน', lat: 14.0394, lng: 100.6129, zoneType: 'canteen', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 72 },
-  { code: 'BU-CAN-03', nameEn: 'Main Canteen 1 — West Exit', nameTh: 'โรงอาหารกลาง 1 — ทางออกฝั่งตะวันตก', lat: 14.0393, lng: 100.6124, zoneType: 'canteen', capacityLiters: 240, binHeightMm: 980, initialFillPct: 68 },
-  { code: 'BU-A1-01', nameEn: 'Building A1 — Ground Walkway', nameTh: 'อาคาร A1 — ทางเดินชั้นล่าง', lat: 14.0389, lng: 100.6138, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 35 },
-  { code: 'BU-A3-01', nameEn: 'Building A3 — Student Lounge', nameTh: 'อาคาร A3 — โถงนักศึกษา', lat: 14.0387, lng: 100.6128, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 51 },
-  { code: 'BU-ENG-01', nameEn: 'School of Engineering (B4) — Main Entrance', nameTh: 'คณะวิศวกรรมศาสตร์ (B4) — ทางเข้าหลัก', lat: 14.0392, lng: 100.6115, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 86 },
-  { code: 'BU-ENG-02', nameEn: 'School of Engineering (B4) — IoT Lab Courtyard', nameTh: 'คณะวิศวกรรมศาสตร์ (B4) — ลานหน้าแล็บ IoT', lat: 14.0389, lng: 100.6111, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 64 },
-  { code: 'BU-IT-01', nameEn: 'IT & Innovation Center (B1) — Plaza', nameTh: 'อาคารเทคโนโลยีสารสนเทศ (B1)', lat: 14.0397, lng: 100.6118, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 29 },
-  { code: 'BU-CAF-01', nameEn: 'Cafeteria 2 (Central Lake) — East', nameTh: 'โรงอาหาร 2 (ริมสระน้ำ) — ฝั่งตะวันออก', lat: 14.0384, lng: 100.6104, zoneType: 'canteen', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 91 },
-  { code: 'BU-CAF-02', nameEn: 'Cafeteria 2 (Central Lake) — Food Court', nameTh: 'โรงอาหาร 2 — ศูนย์อาหาร', lat: 14.0382, lng: 100.6100, zoneType: 'canteen', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 71 },
-  { code: 'BU-SAC-01', nameEn: 'Student Activity Center (SAC) — Plaza', nameTh: 'ศูนย์กิจกรรมนักศึกษา (SAC)', lat: 14.0386, lng: 100.6094, zoneType: 'park', capacityLiters: 240, binHeightMm: 980, initialFillPct: 82 },
-  { code: 'BU-COM-01', nameEn: 'Communication Arts Complex — Studio Gate', nameTh: 'กลุ่มอาคารนิเทศศาสตร์ — หน้าสตูดิโอ', lat: 14.0381, lng: 100.6088, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 48 },
-  { code: 'BU-COM-02', nameEn: 'Communication Arts — Coffee Kiosk', nameTh: 'นิเทศศาสตร์ — ซุ้มกาแฟ', lat: 14.0384, lng: 100.6085, zoneType: 'canteen', capacityLiters: 240, binHeightMm: 980, initialFillPct: 74 },
-  { code: 'BU-LIB-01', nameEn: 'Surat Osathanugrah Library (C6) — Front Steps', nameTh: 'หอสมุดสุรัตน์ โอสถานุเคราะห์ (C6) — หน้าตึก', lat: 14.0378, lng: 100.6076, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 38 },
-  { code: 'BU-LIB-02', nameEn: 'Surat Library (C6) — 24h Reading Corner', nameTh: 'หอสมุดสุรัตน์ (C6) — โซนอ่านหนังสือ', lat: 14.0376, lng: 100.6072, zoneType: 'academic', capacityLiters: 120, binHeightMm: 850, initialFillPct: 57 },
-  { code: 'BU-LAK-01', nameEn: 'BU Central Pond — Jogging Track North', nameTh: 'สระน้ำกลาง ม.กรุงเทพ — ทางวิ่งทิศเหนือ', lat: 14.0390, lng: 100.6098, zoneType: 'park', capacityLiters: 120, binHeightMm: 850, initialFillPct: 22 },
-  { code: 'BU-LAK-02', nameEn: 'BU Central Pond — Pavilion Bridge', nameTh: 'สระน้ำกลาง — ศาลาสะพานไม้', lat: 14.0380, lng: 100.6096, zoneType: 'park', capacityLiters: 120, binHeightMm: 850, initialFillPct: 31 },
-  { code: 'BU-TOU-01', nameEn: 'Tourism & Hospitality Tower — Lobby', nameTh: 'อาคารการท่องเที่ยวและการโรงแรม', lat: 14.0383, lng: 100.6067, zoneType: 'canteen', capacityLiters: 240, binHeightMm: 980, initialFillPct: 69 },
-  { code: 'BU-FAA-01', nameEn: 'Fine & Applied Arts — Workshop Yard', nameTh: 'คณะศิลปกรรมศาสตร์ — ลานเวิร์กชอป', lat: 14.0377, lng: 100.6062, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 83 },
-  { code: 'BU-SPT-01', nameEn: 'BU Stadium & Sports Complex — Entrance', nameTh: 'สนามกีฬาและศูนย์กีฬา — ทางเข้า', lat: 14.0374, lng: 100.6056, zoneType: 'park', capacityLiters: 240, binHeightMm: 980, initialFillPct: 45 },
-  { code: 'BU-SPT-02', nameEn: 'Indoor Gymnasium — Hydration Point', nameTh: 'ยิมเนเซียมในร่ม — จุดพักนักกีฬา', lat: 14.0379, lng: 100.6054, zoneType: 'park', capacityLiters: 240, binHeightMm: 980, initialFillPct: 27 },
-  { code: 'BU-RPR-01', nameEn: 'Soi Rangsit Phirom — Student Walkway Gate', nameTh: 'ประตูทางเชื่อมซอยรังสิตภิรมย์', lat: 14.0412, lng: 100.6156, zoneType: 'dorm', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 93 },
-  { code: 'BU-RPR-02', nameEn: 'Soi Rangsit Phirom — Night Food Stall Corner', nameTh: 'ปากซอยรังสิตภิรมย์ — โซนร้านอาหารนักศึกษา', lat: 14.0416, lng: 100.6159, zoneType: 'market', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 88 },
+  { code: 'BU-CAN-03', nameEn: 'Main Canteen 1 — West Exit', nameTh: 'โรงอาหารกลาง 1 — ทางออกฝั่งตะวันตก', lat: 14.0393, lng: 100.6124, zoneType: 'canteen', capacityLiters: 240, binHeightMm: 980, initialFillPct: 92 },
+  { code: 'BU-ENG-01', nameEn: 'School of Engineering (B4) — Main Entrance', nameTh: 'คณะวิศวกรรมศาสตร์ (B4) — ทางเข้าหลัก', lat: 14.038956, lng: 100.609961, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 27 },
+  { code: 'BU-ENG-02', nameEn: 'School of Engineering (B4) — IoT Lab Courtyard', nameTh: 'คณะวิศวกรรมศาสตร์ (B4) — ลานหน้าแล็บ IoT', lat: 14.039944, lng: 100.614306, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 66 },
+  { code: 'BU-IT-01', nameEn: 'IT & Innovation Center (B1) — Plaza', nameTh: 'อาคารเทคโนโลยีสารสนเทศ (B1)', lat: 14.0397, lng: 100.6118, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 72 },
+  { code: 'BU-CAF-01', nameEn: 'Cafeteria 2 (Central Lake) — East', nameTh: 'โรงอาหาร 2 (ริมสระน้ำ) — ฝั่งตะวันออก', lat: 14.039976, lng: 100.610948, zoneType: 'canteen', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 36 },
+  { code: 'BU-CAF-02', nameEn: 'Cafeteria 2 (Central Lake) — Food Court', nameTh: 'โรงอาหาร 2 — ศูนย์อาหาร', lat: 14.038779, lng: 100.613029, zoneType: 'canteen', capacityLiters: 660, binHeightMm: 1150, initialFillPct: 76 },
+  { code: 'BU-SAC-01', nameEn: 'Student Activity Center (SAC) — Plaza', nameTh: 'ศูนย์กิจกรรมนักศึกษา (SAC)', lat: 14.039528, lng: 100.609961, zoneType: 'park', capacityLiters: 240, binHeightMm: 980, initialFillPct: 71 },
+  { code: 'BU-COM-01', nameEn: 'Communication Arts Complex — Studio Gate', nameTh: 'กลุ่มอาคารนิเทศศาสตร์ — หน้าสตูดิโอ', lat: 14.039955, lng: 100.612965, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 90 },
+  { code: 'BU-COM-02', nameEn: 'Communication Arts — Coffee Kiosk', nameTh: 'นิเทศศาสตร์ — ซุ้มกาแฟ', lat: 14.039018, lng: 100.605422, zoneType: 'canteen', capacityLiters: 240, binHeightMm: 980, initialFillPct: 89 },
+  { code: 'BU-LIB-01', nameEn: 'Surat Osathanugrah Library (C6) — Front Steps', nameTh: 'หอสมุดสุรัตน์ โอสถานุเคราะห์ (C6) — หน้าตึก', lat: 14.038956, lng: 100.607761, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 87 },
+  { code: 'BU-LIB-02', nameEn: 'Surat Library (C6) — 24h Reading Corner', nameTh: 'หอสมุดสุรัตน์ (C6) — โซนอ่านหนังสือ', lat: 14.039351, lng: 100.608491, zoneType: 'academic', capacityLiters: 120, binHeightMm: 850, initialFillPct: 72 },
+  { code: 'BU-LAK-01', nameEn: 'BU Central Pond — Jogging Track North', nameTh: 'สระน้ำกลาง ม.กรุงเทพ — ทางวิ่งทิศเหนือ', lat: 14.040017, lng: 100.611774, zoneType: 'park', capacityLiters: 120, binHeightMm: 850, initialFillPct: 94 },
+  { code: 'BU-LAK-02', nameEn: 'BU Central Pond — Pavilion Bridge', nameTh: 'สระน้ำกลาง — ศาลาสะพานไม้', lat: 14.039903, lng: 100.613555, zoneType: 'park', capacityLiters: 120, binHeightMm: 850, initialFillPct: 78 },
+  { code: 'BU-TOU-01', nameEn: 'Tourism & Hospitality Tower — Lobby', nameTh: 'อาคารการท่องเที่ยวและการโรงแรม', lat: 14.038976, lng: 100.60686, zoneType: 'canteen', capacityLiters: 240, binHeightMm: 980, initialFillPct: 87 },
+  { code: 'BU-FAA-01', nameEn: 'Fine & Applied Arts — Workshop Yard', nameTh: 'คณะศิลปกรรมศาสตร์ — ลานเวิร์กชอป', lat: 14.039923, lng: 100.609124, zoneType: 'academic', capacityLiters: 240, binHeightMm: 980, initialFillPct: 86 },
+  { code: 'BU-SPT-01', nameEn: 'BU Stadium & Sports Complex — Entrance', nameTh: 'สนามกีฬาและศูนย์กีฬา — ทางเข้า', lat: 14.038956, lng: 100.606173, zoneType: 'park', capacityLiters: 240, binHeightMm: 980, initialFillPct: 72 },
+  { code: 'BU-SPT-02', nameEn: 'Indoor Gymnasium — Hydration Point', nameTh: 'ยิมเนเซียมในร่ม — จุดพักนักกีฬา', lat: 14.040028, lng: 100.609939, zoneType: 'park', capacityLiters: 240, binHeightMm: 980, initialFillPct: 67 },
 ];
 
 export async function seedInitialDataIfEmpty(): Promise<void> {
@@ -79,8 +71,8 @@ export async function seedInitialDataIfEmpty(): Promise<void> {
         14.0389,
         100.6108,
         16,
-        14.0402,
-        100.6146,
+        14.039274,
+        100.613734,
         'BU Facilities & Fleet Maintenance Depot',
         'ศูนย์ซ่อมบำรุงและจุดจอดรถเก็บขยะ ม.กรุงเทพ',
         80,
@@ -94,12 +86,12 @@ export async function seedInitialDataIfEmpty(): Promise<void> {
     // 2. Insert Campus Trucks
     const buTruck1Res = await client.query<{ id: string }>(
       `INSERT INTO trucks (site_id, name, license_plate, capacity_liters, cost_per_km_thb, co2_kg_per_km, avg_speed_kmh, service_min_per_stop, last_lat, last_lng)
-       VALUES ($1,'BU EV Utility Cart #1','BU-EV-01',1200,0.95,0.08,18,2.0,14.0402,100.6146) RETURNING id`,
+       VALUES ($1,'BU EV Utility Cart #1','BU-EV-01',1200,0.95,0.08,18,2.0,14.039274,100.613734) RETURNING id`,
       [buSiteId]
     );
     const buTruck2Res = await client.query<{ id: string }>(
       `INSERT INTO trucks (site_id, name, license_plate, capacity_liters, cost_per_km_thb, co2_kg_per_km, avg_speed_kmh, service_min_per_stop, last_lat, last_lng)
-       VALUES ($1,'BU Mini Rear-Loader #2','ปท 4520',2400,3.80,0.24,22,2.5,14.0402,100.6146) RETURNING id`,
+       VALUES ($1,'BU Mini Rear-Loader #2','ปท 4520',2400,3.80,0.24,22,2.5,14.039274,100.613734) RETURNING id`,
       [buSiteId]
     );
 
