@@ -74,7 +74,7 @@ If you are a teammate or an AI agent making changes, **preserve these intentiona
 ## 4. Monorepo Architecture & File Map
 
 ```text
-CE452-final-project/
+BinPulse/
 ├── docs/
 │   ├── 01-SYSTEM-ARCHITECTURE.md                   # End-to-end cloud, DB schema & CE452 rubric mapping
 │   ├── 02-WSN-HARDWARE-AND-BOM.md                  # RAK3172 + A02YYUW circuit, NBTC AS923 RF/power math & BOM tables
