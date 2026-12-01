@@ -25,8 +25,8 @@ docker compose up -d --build
 | **2. Collector Mobile PWA** | `http://localhost:4522` | `http://<server-ip>:4522` | `COLLECTOR` *(Installable iOS/Android App)* |
 | **3. Eclipse Mosquitto MQTT** | `127.0.0.1:4523` (`:1883` internal) | — | LoRaWAN ChirpStack uplink ingestion |
 
-> **Tip for Outdoor Phone GPS on Presentation Day:**  
-> Mobile Safari/Chrome require `HTTPS` for real phone GPS (`navigator.geolocation`)—run `./scripts/tailscale-https.sh` to expose trusted `https://<hostname>.ts.net` URLs via Tailscale Serve, or toggle **`Demo Drive`** right inside the Collector PWA when presenting indoors!
+> **Public HTTPS Sharing & Mobile Phone GPS:**  
+> Run `./scripts/public-urls.sh` to view (or `start`/`stop`) the public `https://*.trycloudflare.com` tunnel URLs—which also provide trusted `HTTPS` so mobile Safari/Chrome allow real smartphone GPS (`navigator.geolocation`)!
 
 ---
 

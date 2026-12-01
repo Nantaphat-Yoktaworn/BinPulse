@@ -134,7 +134,7 @@ All screens support instant **`EN / TH` language switching** in the top navigati
 
 ## 5. Containerized Deployment Plan (Docker-First)
 
-Following the workspace's **Docker-First** architecture and avoiding all occupied ports on `nnnnsv` (`80, 443, 1880, 3000, 3001, 5432, 6379, 7575, 8080, 8090, 8765, 25565`), the entire stack runs via a single `docker compose up -d`:
+Following a **Docker-First** architecture, the entire stack runs via a single `docker compose up -d`:
 
 | Container Service | Base Image | Internal Port | Host Exposed Port | Role |
 |---|---|---|---|---|

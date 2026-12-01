@@ -98,7 +98,7 @@ export async function seedInitialDataIfEmpty(): Promise<void> {
     // 3. Insert 4-Tier RBAC Users
     await client.query(
       `INSERT INTO users (email, password_hash, full_name, role) VALUES ($1,$2,$3,'SUPER_ADMIN')`,
-      ['admin@binpulse.io', passwordHash, 'Nantaphat (BinPulse Super Admin)']
+      ['admin@binpulse.io', passwordHash, 'Platform Super Admin']
     );
 
     const buAdmin = await client.query<{ id: string }>(
