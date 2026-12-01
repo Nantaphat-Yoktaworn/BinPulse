@@ -8,14 +8,17 @@
 ## Quick Start (Docker-First One-Command Deployment)
 
 ```bash
-# Start all 6 containers (Mosquitto MQTT, TimescaleDB, Cloud API, WSN Simulator, Web Portal & Mobile PWA)
+# Start all containers (Mosquitto MQTT, TimescaleDB, Cloud API, Web Portal, Mobile PWA & Tunnels)
 docker compose up -d --build
 
 # Or use the convenience helper scripts:
 ./scripts/up.sh
+./scripts/public-urls.sh
 ./scripts/logs.sh
 ./scripts/down.sh
 ```
+
+> New to the repo? Follow **[`SETUP.md`](./SETUP.md)** for full Windows, macOS, and Linux setup & development instructions!
 
 ### Live Endpoints
 
@@ -36,8 +39,8 @@ Both login screens include a **1-click Presentation Quick-Fill** helper:
 
 | Role | Email | Tenant Scope | App |
 |---|---|---|---|
-| **`SUPER_ADMIN`** | `admin@binpulse.io` | **All Sites** + Factory Stock + **Simulator God-Mode** | Web Portal (`:4520`) |
-| **`SITE_ADMIN`** | `admin@bu.ac.th` | Bangkok University — Rangsit Campus (`25 bins, 1 GW`) | Web Portal (`:4520`) |
+| **`SUPER_ADMIN`** | `admin@binpulse.io` | **All Sites** *(Create Tenants & Assign Site Admins)* | Web Portal (`:4520`) |
+| **`SITE_ADMIN`** | `admin@bu.ac.th` | Bangkok University — Rangsit Campus (`17 bins, 1 GW`) | Web Portal (`:4520`) |
 | **`SITE_OPERATOR`** | `operator@bu.ac.th` | BU Control Room *(Operate & Dispatch Only — No Config)* | Web Portal (`:4520`) |
 | **`COLLECTOR`** | `driver1@bu.ac.th` | BU Campus (`BU EV Utility Cart #1`) | Mobile PWA (`:4522`) |
 | **`COLLECTOR`** | `driver2@bu.ac.th` | BU Campus (`BU Mini Rear-Loader #2`) | Mobile PWA (`:4522`) |
@@ -48,7 +51,8 @@ Both login screens include a **1-click Presentation Quick-Fill** helper:
 
 | Document | Description |
 |---|---|
-| **[`HANDOFF.md`](./HANDOFF.md)** | **Start Here (For Groupmates & AI Agents):** Quick-start setup, codebase map, product guardrails, MQTT test snippet, and suggested next tasks |
+| **[`SETUP.md`](./SETUP.md)** | **Step-by-Step Setup Guide (Windows / macOS / Linux):** Prerequisites, Docker run, phone `HTTPS` tunnel, rebuilding, DB reset & troubleshooting |
+| **[`HANDOFF.md`](./HANDOFF.md)** | **Architecture & Agent Handoff:** Codebase file map, product guardrails, MQTT test uplink snippet, and suggested next tasks |
 | [`docs/01-SYSTEM-ARCHITECTURE.md`](./docs/01-SYSTEM-ARCHITECTURE.md) | Master product strategy, CE452 rubric mapping, end-to-end LoRaWAN → MQTT → TimescaleDB → WebSocket architecture, multi-site data schema, and Docker blueprint |
 | [`docs/02-WSN-HARDWARE-AND-BOM.md`](./docs/02-WSN-HARDWARE-AND-BOM.md) | Commercial sensor pod design (`RAK3172 STM32WLE5CC` + `DFRobot A02YYUW IP67` + `ER26500 Li-SOCl2`), Thailand NBTC `TS 1033-2560` (`AS923`) compliance, `10-byte` binary payload codec, RF link budget (`SF7–SF12`), `5+ year` battery proof, and itemized **BOM tables** |
 | [`docs/03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md`](./docs/03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md) | Hybrid Diurnal + EWMA Time-to-Full forecasting, shift-window stop selection, OSRM + 2-opt/CVRP routing engine, executive ROI metrics (`km`, `time`, `THB`, `CO₂`), and multi-site LoRaWAN simulator |

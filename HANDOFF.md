@@ -2,7 +2,7 @@
 
 > **Project:** **BinPulse** — LoRaWAN Smart Waste Sensing & Predictive Collection Cloud  
 > **Course:** CE452 — Cloud and Sensor Network (Final Project, Bangkok University)  
-> **Purpose of this file:** Everything a groupmate or AI coding agent needs to run, understand, test, and extend this codebase without breaking existing product decisions.
+> **Purpose of this file:** Everything a groupmate or AI coding agent needs to understand, test, and extend this codebase without breaking existing product decisions. *(For step-by-step installation on Windows/macOS/Linux, also see **[`SETUP.md`](./SETUP.md)**.)*
 
 ---
 
