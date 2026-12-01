@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   MapPin,
+  Move,
   Trash2,
   X,
   Building2,
@@ -190,7 +191,7 @@ export const App: React.FC = () => {
             return;
           }
 
-          if (msg.type === 'bin:collected') {
+          if (msg.type === 'bin:collected' || msg.type === 'bin:updated') {
             const updatedBin = msg.data as Bin;
             setBins((prev) => prev.map((b) => (b.id === updatedBin.id ? updatedBin : b)));
             return;
@@ -274,6 +275,20 @@ export const App: React.FC = () => {
       .catch(() => setSelectedBinHistory([]));
   }, [selectedBinId, selectedSiteId]);
 
+  const handleMoveBin = async (binId: string, coords: LatLng) => {
+    if (!currentSite) return;
+    try {
+      const res = await apiFetch<{ bin: Bin }>(`/api/sites/${currentSite.id}/bins/${binId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ lat: coords.lat, lng: coords.lng }),
+      });
+      setBins((prev) => prev.map((b) => (b.id === binId ? res.bin : b)));
+      setPlacementMode('none');
+    } catch (err) {
+      console.error('Move bin error:', err);
+    }
+  };
+
   const handleMapPickLocation = async (coords: LatLng) => {
     if (!currentSite) return;
     if (placementMode === 'move_depot') {
@@ -283,6 +298,10 @@ export const App: React.FC = () => {
       });
       setPlacementMode('none');
       loadSiteOverview(currentSite.id);
+      return;
+    }
+    if (placementMode === 'move_bin' && selectedBinId) {
+      await handleMoveBin(selectedBinId, coords);
       return;
     }
     setPendingCoords(coords);
@@ -328,27 +347,35 @@ export const App: React.FC = () => {
           </div>
           <span className="font-bold text-base tracking-tight hidden sm:inline">BinPulse</span>
 
-          {/* Tenant / Site Selector */}
-          <select
-            value={selectedSiteId ?? ''}
-            onChange={(e) => setSelectedSiteId(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white max-w-[260px] truncate"
-          >
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {lang === 'th' ? s.nameTh : s.nameEn}
-              </option>
-            ))}
-          </select>
+          {/* Site Selector ONLY for SUPER_ADMIN; static site title for roles below SUPER_ADMIN */}
+          {isSuperAdmin ? (
+            <>
+              <select
+                value={selectedSiteId ?? ''}
+                onChange={(e) => setSelectedSiteId(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white max-w-[260px] truncate"
+              >
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {lang === 'th' ? s.nameTh : s.nameEn}
+                  </option>
+                ))}
+              </select>
 
-          {isSuperAdmin && (
-            <button
-              onClick={() => setShowCreateSiteModal(true)}
-              className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 text-xs font-semibold"
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              {tr(lang, '+ New Site', '+ เพิ่มไซต์ลูกค้า')}
-            </button>
+              <button
+                onClick={() => setShowCreateSiteModal(true)}
+                className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 text-xs font-semibold"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                {tr(lang, '+ New Site', '+ เพิ่มไซต์ลูกค้า')}
+              </button>
+            </>
+          ) : (
+            currentSite && (
+              <div className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-emerald-300 truncate max-w-[280px]">
+                {lang === 'th' ? currentSite.nameTh : currentSite.nameEn}
+              </div>
+            )
           )}
         </div>
 
@@ -507,10 +534,12 @@ export const App: React.FC = () => {
               activeRoute={activeRoute}
               truckPositions={truckPositions}
               selectedBinId={selectedBinId}
+              canConfigSite={canConfigSite}
               showRfCoverage={showRfCoverage}
               placementMode={placementMode}
               onSelectBin={(id) => setSelectedBinId(id)}
               onMapPickLocation={handleMapPickLocation}
+              onMoveBin={handleMoveBin}
             />
 
             {/* Selected Smart Bin Telemetry Inspector Card */}
@@ -606,19 +635,34 @@ export const App: React.FC = () => {
                 )}
 
                 {canConfigSite && (
-                  <div className="flex justify-end pt-1 border-t border-slate-800">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                    <button
+                      onClick={() => setPlacementMode((m) => (m === 'move_bin' ? 'none' : 'move_bin'))}
+                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${
+                        placementMode === 'move_bin'
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                          : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border-slate-700'
+                      }`}
+                    >
+                      <Move className="w-3.5 h-3.5" />
+                      {placementMode === 'move_bin'
+                        ? tr(lang, 'Click New Spot on Map...', 'คลิกจุดใหม่บนแผนที่...')
+                        : tr(lang, 'Move Bin Location', 'ย้ายตำแหน่งถังขยะ')}
+                    </button>
+
                     <button
                       onClick={async () => {
                         await apiFetch(`/api/sites/${currentSite.id}/bins/${selectedBin.id}`, {
                           method: 'DELETE',
                         });
                         setSelectedBinId(null);
+                        setPlacementMode('none');
                         loadSiteOverview(currentSite.id);
                       }}
                       className="flex items-center gap-1 text-[11px] text-red-400 hover:text-red-300"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      {tr(lang, 'Remove Bin & Return Pod to Stock', 'ลบจุดถังขยะและคืนเซนเซอร์เข้าคลัง')}
+                      {tr(lang, 'Remove Bin', 'ลบจุดถังขยะ')}
                     </button>
                   </div>
                 )}

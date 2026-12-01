@@ -10,7 +10,7 @@ import type {
 } from '@binpulse/shared';
 import { tr, type Lang } from '../i18n';
 
-export type MapPlacementMode = 'none' | 'add_bin' | 'add_gateway' | 'move_depot';
+export type MapPlacementMode = 'none' | 'add_bin' | 'add_gateway' | 'move_depot' | 'move_bin';
 
 interface Props {
   lang: Lang;
@@ -20,13 +20,15 @@ interface Props {
   activeRoute: RoutePlan | null;
   truckPositions: LiveTruckPosition[];
   selectedBinId: string | null;
+  canConfigSite: boolean;
   showRfCoverage: boolean;
   placementMode: MapPlacementMode;
   onSelectBin: (binId: string) => void;
   onMapPickLocation: (coords: LatLng) => void;
+  onMoveBin: (binId: string, coords: LatLng) => void;
 }
 
-const TRIP_COLORS = ['#10b981', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899'];
+const TRIP_COLORS = ['#059669', '#7c3aed', '#d97706', '#0284c7', '#db2777'];
 
 export const InteractiveMap: React.FC<Props> = ({
   lang,
@@ -36,27 +38,29 @@ export const InteractiveMap: React.FC<Props> = ({
   activeRoute,
   truckPositions,
   selectedBinId,
+  canConfigSite,
   showRfCoverage,
   placementMode,
   onSelectBin,
   onMapPickLocation,
+  onMoveBin,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const baseTileRef = useRef<L.TileLayer | null>(null);
   const rfLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const truckLayerRef = useRef<L.LayerGroup | null>(null);
   const lastSiteIdRef = useRef<string | null>(null);
-  const [mapStyle, setMapStyle] = React.useState<'dark' | 'street' | 'satellite'>('dark');
 
   const placementRef = useRef(placementMode);
   placementRef.current = placementMode;
   const pickCbRef = useRef(onMapPickLocation);
   pickCbRef.current = onMapPickLocation;
+  const moveBinCbRef = useRef(onMoveBin);
+  moveBinCbRef.current = onMoveBin;
 
-  // Initialize Leaflet Map once
+  // Initialize Leaflet Map once with a single stable OpenStreetMap tile layer
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const map = L.map(containerRef.current, {
@@ -66,7 +70,7 @@ export const InteractiveMap: React.FC<Props> = ({
     });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    baseTileRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxNativeZoom: 19,
       maxZoom: 20,
@@ -92,35 +96,8 @@ export const InteractiveMap: React.FC<Props> = ({
     return () => {
       map.remove();
       mapRef.current = null;
-      baseTileRef.current = null;
     };
   }, []);
-
-  // Switch between Free OSM (Dark / Street) and Free Esri World Satellite Imagery
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (baseTileRef.current) {
-      map.removeLayer(baseTileRef.current);
-    }
-    if (mapStyle === 'satellite') {
-      baseTileRef.current = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        {
-          attribution: '&copy; Esri World Imagery',
-          maxNativeZoom: 18,
-          maxZoom: 20,
-        }
-      ).addTo(map);
-    } else {
-      baseTileRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxNativeZoom: 19,
-        maxZoom: 20,
-      }).addTo(map);
-    }
-    baseTileRef.current.bringToBack();
-  }, [mapStyle]);
 
   // Fly smoothly when switching sites
   useEffect(() => {
@@ -128,7 +105,7 @@ export const InteractiveMap: React.FC<Props> = ({
     if (!map) return;
     if (lastSiteIdRef.current !== site.id) {
       lastSiteIdRef.current = site.id;
-      map.flyTo([site.centerLat, site.centerLng], site.defaultZoom, { duration: 1.1 });
+      map.flyTo([site.centerLat, site.centerLng], site.defaultZoom, { duration: 1.0 });
     }
   }, [site.id, site.centerLat, site.centerLng, site.defaultZoom]);
 
@@ -142,34 +119,31 @@ export const InteractiveMap: React.FC<Props> = ({
 
     for (const gw of gateways) {
       if (showRfCoverage && gw.isOnline && gw.coverage) {
-        // Outer SF11-SF12 Edge Ring
         L.circle([gw.lat, gw.lng], {
           radius: gw.coverage.sf11To12Meters,
-          color: '#6366f1',
-          weight: 1,
-          dashArray: '5,5',
+          color: '#4f46e5',
+          weight: 1.5,
+          dashArray: '6,6',
           fillColor: '#6366f1',
-          fillOpacity: 0.04,
-          interactive: false,
-        }).addTo(layer);
-
-        // Mid SF9-SF10 Ring
-        L.circle([gw.lat, gw.lng], {
-          radius: gw.coverage.sf9To10Meters,
-          color: '#f59e0b',
-          weight: 1,
-          fillColor: '#f59e0b',
           fillOpacity: 0.05,
           interactive: false,
         }).addTo(layer);
 
-        // Inner SF7-SF8 Strong Ring
+        L.circle([gw.lat, gw.lng], {
+          radius: gw.coverage.sf9To10Meters,
+          color: '#d97706',
+          weight: 1.5,
+          fillColor: '#f59e0b',
+          fillOpacity: 0.06,
+          interactive: false,
+        }).addTo(layer);
+
         L.circle([gw.lat, gw.lng], {
           radius: gw.coverage.sf7To8Meters,
-          color: '#10b981',
-          weight: 1.5,
+          color: '#059669',
+          weight: 2,
           fillColor: '#10b981',
-          fillOpacity: 0.07,
+          fillOpacity: 0.08,
           interactive: false,
         }).addTo(layer);
       }
@@ -177,7 +151,7 @@ export const InteractiveMap: React.FC<Props> = ({
       const gwHtml = `
         <div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:${
           gw.isOnline ? '#065f46' : '#334155'
-        };border:2px solid ${gw.isOnline ? '#34d399' : '#94a3b8'};box-shadow:0 0 12px rgba(16,185,129,0.45);color:#fff;font-size:14px;">
+        };border:2px solid ${gw.isOnline ? '#34d399' : '#94a3b8'};box-shadow:0 2px 10px rgba(0,0,0,0.4);color:#fff;font-size:14px;">
           📡
         </div>
       `;
@@ -199,7 +173,6 @@ export const InteractiveMap: React.FC<Props> = ({
       );
       gwMarker.addTo(layer);
 
-      // Draw live RF reception line from selected bin to all gateways that heard it!
       if (selectedBin && selectedBin.receivingGatewayIds.includes(gw.gatewayEui) && gw.isOnline) {
         L.polyline(
           [
@@ -207,10 +180,10 @@ export const InteractiveMap: React.FC<Props> = ({
             [gw.lat, gw.lng],
           ],
           {
-            color: '#38bdf8',
-            weight: 2,
+            color: '#0284c7',
+            weight: 2.5,
             dashArray: '6,6',
-            opacity: 0.85,
+            opacity: 0.9,
           }
         ).addTo(layer);
       }
@@ -223,9 +196,8 @@ export const InteractiveMap: React.FC<Props> = ({
     if (!layer) return;
     layer.clearLayers();
 
-    // Depot Marker
     const depotHtml = `
-      <div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#1e293b;border:2.5px solid #38bdf8;box-shadow:0 2px 10px rgba(0,0,0,0.6);font-size:16px;">
+      <div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#0f172a;border:2.5px solid #38bdf8;box-shadow:0 2px 10px rgba(0,0,0,0.5);font-size:16px;">
         🏢
       </div>
     `;
@@ -251,8 +223,8 @@ export const InteractiveMap: React.FC<Props> = ({
         if (trip.polylineCoords && trip.polylineCoords.length >= 2) {
           L.polyline(trip.polylineCoords, {
             color,
-            weight: 4.5,
-            opacity: 0.88,
+            weight: 5,
+            opacity: 0.9,
           })
             .bindTooltip(
               `Trip #${trip.tripNumber} (${trip.truckName ?? 'Truck'}) — ${trip.plannedDistanceKm} km`,
@@ -264,7 +236,7 @@ export const InteractiveMap: React.FC<Props> = ({
     }
   }, [site.depotLat, site.depotLng, site.depotNameEn, site.depotNameTh, activeRoute, lang]);
 
-  // Render Smart Bin Markers
+  // Render Smart Bin Markers (draggable by SITE_ADMIN / SUPER_ADMIN when selected!)
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
@@ -289,32 +261,32 @@ export const InteractiveMap: React.FC<Props> = ({
       const isDeadZone = bin.networkStatus === 'dead_zone';
       const isSelected = bin.id === selectedBinId;
 
-      let bg = '#10b981'; // < 50% emerald
-      let border = '#a7f3d0';
+      let bg = '#059669';
+      let border = '#ffffff';
       if (isFire) {
         bg = '#dc2626';
         border = '#fef08a';
       } else if (isDeadZone) {
         bg = '#475569';
-        border = '#94a3b8';
+        border = '#cbd5e1';
       } else if (stopInfo?.status === 'collected') {
-        bg = '#059669';
+        bg = '#047857';
         border = '#6ee7b7';
       } else if (stopInfo?.status === 'skipped') {
         bg = '#64748b';
         border = '#cbd5e1';
       } else if (stopInfo?.isNext) {
         bg = '#2563eb';
-        border = '#93c5fd';
+        border = '#ffffff';
       } else if (bin.fillPct >= site.fullThresholdPct) {
-        bg = '#ef4444';
-        border = '#fecaca';
+        bg = '#dc2626';
+        border = '#ffffff';
       } else if (bin.fillPct >= 60) {
-        bg = '#f59e0b';
-        border = '#fde68a';
+        bg = '#d97706';
+        border = '#ffffff';
       }
 
-      const size = isSelected || stopInfo?.isNext || isFire ? 32 : 26;
+      const size = isSelected || stopInfo?.isNext || isFire ? 34 : 28;
       const animClass = isFire ? 'bin-fire-flash' : stopInfo?.isNext ? 'bin-next-pulse' : '';
       const label = isFire
         ? '🔥'
@@ -328,15 +300,17 @@ export const InteractiveMap: React.FC<Props> = ({
         <div class="${animClass}" style="
           display:flex;align-items:center;justify-content:center;
           width:${size}px;height:${size}px;border-radius:9999px;
-          background:${bg};border:${isSelected ? '3px solid #ffffff' : `2px solid ${border}`};
-          color:#ffffff;font-weight:700;font-size:${stopInfo ? '10px' : '9px'};
-          box-shadow:0 2px 8px rgba(0,0,0,0.55);cursor:pointer;
+          background:${bg};border:${isSelected ? '3px solid #0f172a' : `2px solid ${border}`};
+          outline:${isSelected ? '2px solid #34d399' : 'none'};
+          color:#ffffff;font-weight:800;font-size:${stopInfo ? '10px' : '9px'};
+          box-shadow:0 2px 8px rgba(0,0,0,0.45);cursor:${canConfigSite && isSelected ? 'grab' : 'pointer'};
         ">
           ${label}
         </div>
       `;
 
       const marker = L.marker([bin.lat, bin.lng], {
+        draggable: canConfigSite && isSelected,
         icon: L.divIcon({
           html,
           className: '',
@@ -351,24 +325,33 @@ export const InteractiveMap: React.FC<Props> = ({
         }
       });
 
+      marker.on('dragend', () => {
+        const ll = marker.getLatLng();
+        moveBinCbRef.current(bin.id, {
+          lat: Number(ll.lat.toFixed(6)),
+          lng: Number(ll.lng.toFixed(6)),
+        });
+      });
+
       marker.bindTooltip(
         `<div style="font-size:11px;">
           <strong>${bin.code}</strong> — ${lang === 'th' ? bin.nameTh : bin.nameEn}<br/>
           Fill: <b>${bin.fillPct}%</b> (${bin.capacityLiters}L) • Temp: <b>${bin.tempC}°C</b><br/>
           ${
             isDeadZone
-              ? '<span style="color:#f87171;">⚠️ Dead Zone (No Gateway)</span>'
+              ? '<span style="color:#dc2626;">⚠️ Dead Zone (No Gateway)</span>'
               : `LoRa: SF${bin.lastSf ?? 7} • ${bin.lastRssi ?? -95} dBm (${bin.receivingGatewayIds.length} GW)`
           }
+          ${canConfigSite && isSelected ? '<br/><i>Drag marker or click Move Bin to relocate</i>' : ''}
         </div>`,
         { direction: 'top' }
       );
 
       marker.addTo(layer);
     }
-  }, [bins, activeRoute, selectedBinId, site.fullThresholdPct, lang, onSelectBin]);
+  }, [bins, activeRoute, selectedBinId, canConfigSite, site.fullThresholdPct, lang, onSelectBin]);
 
-  // Render Live Moving Truck GPS Icons!
+  // Render Live Moving Truck GPS Icons
   useEffect(() => {
     const layer = truckLayerRef.current;
     if (!layer) return;
@@ -376,20 +359,17 @@ export const InteractiveMap: React.FC<Props> = ({
 
     for (const trk of truckPositions) {
       const html = `
-        <div style="
-          display:flex;flex-direction:column;align-items:center;
-          transform:translateY(-4px);
-        ">
+        <div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-4px);">
           <div style="
-            background:#0284c7;border:2px solid #e0f2fe;border-radius:9999px;
+            background:#0284c7;border:2.5px solid #ffffff;border-radius:9999px;
             width:36px;height:36px;display:flex;align-items:center;justify-content:center;
-            box-shadow:0 0 14px rgba(56,189,248,0.85);font-size:18px;
+            box-shadow:0 3px 12px rgba(2,132,199,0.65);font-size:18px;
           ">
             🚛
           </div>
           <span style="
             margin-top:2px;padding:1px 5px;border-radius:4px;
-            background:rgba(15,23,42,0.9);border:1px solid #38bdf8;
+            background:rgba(15,23,42,0.92);border:1px solid #38bdf8;
             color:#e0f2fe;font-size:9px;font-weight:700;white-space:nowrap;
           ">
             ${trk.truckName}
@@ -417,60 +397,44 @@ export const InteractiveMap: React.FC<Props> = ({
     }
   }, [truckPositions]);
 
+  const selectedBinObj = selectedBinId ? bins.find((b) => b.id === selectedBinId) : null;
+
   return (
     <div className="relative w-full h-full">
       <div
         ref={containerRef}
-        className={`w-full h-full ${mapStyle === 'dark' ? 'map-dark-osm' : ''} ${
-          placementMode !== 'none' ? 'cursor-crosshair' : ''
-        }`}
+        className={`w-full h-full ${placementMode !== 'none' ? 'cursor-crosshair' : ''}`}
       />
-
-      {/* Map Style Switcher (Dark OSM / Light Street OSM / Esri Satellite) */}
-      <div className="absolute top-3 right-3 z-[450] bg-slate-900/95 backdrop-blur border border-slate-700 rounded-xl p-1 flex items-center gap-1 text-[11px] shadow-lg">
-        {(
-          [
-            { id: 'dark', label: tr(lang, '🌙 Dark', '🌙 มืด') },
-            { id: 'street', label: tr(lang, '🗺️ Street', '🗺️ ถนน') },
-            { id: 'satellite', label: tr(lang, '🛰️ Satellite', '🛰️ ดาวเทียม') },
-          ] as const
-        ).map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => setMapStyle(s.id)}
-            className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-              mapStyle === s.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
 
       {/* Placement Mode Banner */}
       {placementMode !== 'none' && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl flex items-center gap-2">
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-[500] px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl flex items-center gap-2">
           <span>
             {placementMode === 'add_bin'
               ? tr(lang, 'Click anywhere on the map to place the new Smart Trash Can', 'คลิกบนแผนที่เพื่อเลือกจุดติดตั้งถังขยะอัจฉริยะใบใหม่')
               : placementMode === 'add_gateway'
               ? tr(lang, 'Click on a building rooftop/pole on the map to place the LoRaWAN Gateway', 'คลิกจุดอาคาร/เสาบนแผนที่เพื่อวางเกตเวย์ LoRaWAN')
+              : placementMode === 'move_bin'
+              ? tr(
+                  lang,
+                  `Click anywhere on the map to move ${selectedBinObj?.code ?? 'this Trash Can'} to its new spot`,
+                  `คลิกจุดใหม่บนแผนที่เพื่อย้ายถังขยะ ${selectedBinObj?.code ?? ''}`
+                )
               : tr(lang, 'Click on the map to set the new Truck Depot location', 'คลิกบนแผนที่เพื่อย้ายจุดจอดรถเก็บขยะ (Depot)')}
           </span>
         </div>
       )}
 
       {/* Map Legend Overlay */}
-      <div className="absolute bottom-3 left-3 z-[400] bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-300 flex flex-wrap items-center gap-3 shadow-lg">
+      <div className="absolute bottom-3 left-3 z-[400] bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-200 flex flex-wrap items-center gap-3 shadow-lg">
         <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> &lt;60%
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" /> &lt;60%
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> 60–79%
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block" /> 60–79%
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" /> ≥{site.fullThresholdPct}% ({tr(lang, 'Full', 'เต็ม')})
+          <span className="w-2.5 h-2.5 rounded-full bg-red-600 inline-block" /> ≥{site.fullThresholdPct}% ({tr(lang, 'Full', 'เต็ม')})
         </span>
         <span className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block" /> {tr(lang, 'Next Stop', 'จุดถัดไป')}

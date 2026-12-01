@@ -536,6 +536,73 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     }
   });
 
+  // Move / Update Trash Can (SUPER_ADMIN or SITE_ADMIN only) — recalculates LoRaWAN RF link!
+  app.patch('/api/sites/:siteId/bins/:binId', async (req, reply) => {
+    const actor = requireRoles(req, reply, ['SUPER_ADMIN', 'SITE_ADMIN']);
+    if (!actor) return;
+    const { siteId, binId } = req.params as { siteId: string; binId: string };
+    if (!assertSiteAccess(actor, siteId, reply)) return;
+
+    const body = (req.body ?? {}) as Partial<{
+      lat: number;
+      lng: number;
+      nameEn: string;
+      nameTh: string;
+      zoneType: ZoneType;
+    }>;
+
+    const existingRes = await pool.query(`SELECT * FROM bins WHERE id = $1 AND site_id = $2`, [binId, siteId]);
+    if (existingRes.rowCount === 0) return reply.code(404).send({ error: 'BIN_NOT_FOUND' });
+    const cur = existingRes.rows[0];
+
+    const nextLat = body.lat != null && Number.isFinite(Number(body.lat)) ? Number(body.lat) : Number(cur.lat);
+    const nextLng = body.lng != null && Number.isFinite(Number(body.lng)) ? Number(body.lng) : Number(cur.lng);
+
+    const gwRes = await pool.query(`SELECT * FROM gateways WHERE site_id = $1`, [siteId]);
+    const gateways = gwRes.rows.map(mapGatewayRow);
+    const link = evaluateLoRaLinks({ lat: nextLat, lng: nextLng }, gateways, 0.8);
+    const netStatus = !link.reachable
+      ? 'dead_zone'
+      : (link.bestRssi ?? -125) < -121
+      ? 'marginal'
+      : 'online';
+
+    const upd = await pool.query(
+      `UPDATE bins SET
+         lat = $1,
+         lng = $2,
+         name_en = COALESCE($3, name_en),
+         name_th = COALESCE($4, name_th),
+         zone_type = COALESCE($5, zone_type),
+         last_rssi = $6,
+         last_snr = $7,
+         last_sf = $8,
+         receiving_gateway_ids = $9,
+         network_status = $10
+       WHERE id = $11 AND site_id = $12
+       RETURNING *`,
+      [
+        nextLat,
+        nextLng,
+        body.nameEn?.trim() || null,
+        body.nameTh?.trim() || null,
+        body.zoneType ?? null,
+        link.bestRssi,
+        link.bestSnr,
+        link.assignedSf,
+        link.rxInfo.map((r) => r.gatewayId),
+        netStatus,
+        binId,
+        siteId,
+      ]
+    );
+
+    const updatedBin = mapBinRow(upd.rows[0]);
+    broadcastToSite(siteId, { type: 'bin:updated', data: updatedBin });
+    publishSimulatorCommand({ action: 'reload_topology' });
+    return { bin: updatedBin };
+  });
+
   // Delete Trash Can (releases sensor pod back to unassigned inventory!)
   app.delete('/api/sites/:siteId/bins/:binId', async (req, reply) => {
     const actor = requireRoles(req, reply, ['SUPER_ADMIN', 'SITE_ADMIN']);

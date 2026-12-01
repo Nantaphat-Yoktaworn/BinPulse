@@ -15,15 +15,15 @@ const DEMO_ACCOUNTS = [
     roleBadge: 'SUPER_ADMIN',
     badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
     email: 'admin@binpulse.io',
-    descEn: 'Platform Owner — All Sites, Factory Inventory & Simulator God-Mode',
-    descTh: 'เจ้าของแพลตฟอร์ม — จัดการทุกไซต์, คลังเซนเซอร์ และแผงจำลองระบบ',
+    descEn: 'Platform Owner — Manage Sites, Factory Inventory & Simulator God-Mode',
+    descTh: 'ผู้ดูแลระบบสูงสุด — จัดการไซต์ คลังเซนเซอร์ และแผงจำลองระบบ',
   },
   {
     roleBadge: 'SITE_ADMIN (BU)',
     badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     email: 'admin@bu.ac.th',
-    descEn: 'Bangkok University Rangsit — Add Bins, Gateways, Trucks & Staff',
-    descTh: 'ผู้ดูแลไซต์ ม.กรุงเทพ รังสิต — เพิ่มถังขยะ เกตเวย์ รถเก็บ และพนักงาน',
+    descEn: 'Bangkok University Rangsit — Add/Move Bins, Gateways, Trucks & Staff',
+    descTh: 'ผู้ดูแลไซต์ ม.กรุงเทพ รังสิต — เพิ่ม/ย้ายถังขยะ เกตเวย์ รถเก็บ และพนักงาน',
   },
   {
     roleBadge: 'SITE_OPERATOR (BU)',
@@ -31,20 +31,6 @@ const DEMO_ACCOUNTS = [
     email: 'operator@bu.ac.th',
     descEn: 'BU Control Room — Dispatch Routes & Monitor Only (No Site Config)',
     descTh: 'ห้องควบคุม ม.กรุงเทพ — คำนวณเส้นทางและติดตามผล (แก้ไขโครงสร้างไม่ได้)',
-  },
-  {
-    roleBadge: 'SITE_ADMIN (CITY)',
-    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-    email: 'admin@rangsit-city.go.th',
-    descEn: 'Rangsit Municipality (100 Bins, 4 Gateways) — Full City Scale',
-    descTh: 'ผู้ดูแลเทศบาลนครรังสิต (100 ถัง, 4 เกตเวย์) — สเกลระดับเมือง',
-  },
-  {
-    roleBadge: 'SITE_OPERATOR (CITY)',
-    badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-    email: 'dispatch@rangsit-city.go.th',
-    descEn: 'Rangsit Fleet Dispatcher — Multi-Trip CVRP Operations',
-    descTh: 'เจ้าหน้าที่จัดเส้นทางรถขยะเทศบาลรังสิต',
   },
 ];
 

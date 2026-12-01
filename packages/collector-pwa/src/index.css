@@ -11,12 +11,8 @@ body,
 }
 
 .leaflet-container {
-  background: #0f172a;
+  background: #e2e8f0;
   font-family: inherit;
-}
-
-.pwa-dark-osm .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(92%);
 }
 
 @keyframes nextStopPulse {

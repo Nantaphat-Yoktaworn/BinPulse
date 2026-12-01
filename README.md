@@ -40,9 +40,7 @@ Both login screens include a **1-click Presentation Quick-Fill** helper:
 | **`SITE_ADMIN`** | `admin@bu.ac.th` | Bangkok University — Rangsit Campus (`25 bins, 1 GW`) | Web Portal (`:4520`) |
 | **`SITE_OPERATOR`** | `operator@bu.ac.th` | BU Control Room *(Operate & Dispatch Only — No Config)* | Web Portal (`:4520`) |
 | **`COLLECTOR`** | `driver1@bu.ac.th` | BU Campus (`BU EV Utility Cart #1`) | Mobile PWA (`:4522`) |
-| **`SITE_ADMIN`** | `admin@rangsit-city.go.th` | Rangsit — Khlong Luang Municipality (`100 bins, 4 GWs`) | Web Portal (`:4520`) |
-| **`SITE_OPERATOR`** | `dispatch@rangsit-city.go.th` | Rangsit Fleet Dispatcher *(Multi-Trip CVRP)* | Web Portal (`:4520`) |
-| **`COLLECTOR`** | `driver1@rangsit-city.go.th` | Rangsit Municipality (`Compactor #1`) | Mobile PWA (`:4522`) |
+| **`COLLECTOR`** | `driver2@bu.ac.th` | BU Campus (`BU Mini Rear-Loader #2`) | Mobile PWA (`:4522`) |
 
 ---
 
