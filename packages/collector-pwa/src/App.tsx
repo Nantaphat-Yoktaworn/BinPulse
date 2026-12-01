@@ -9,7 +9,6 @@ import {
   Flag,
   ChevronDown,
   ChevronUp,
-  Smartphone,
   LocateFixed,
   Truck as TruckIcon,
   X,
@@ -864,35 +863,11 @@ export const App: React.FC = () => {
     </div>
   );
 
-  const shareUrl = typeof window !== 'undefined' ? window.location.origin : '';
-
   return (
     <div className="w-screen h-screen bg-slate-950 flex items-center justify-center md:p-6">
-      {/* Full screen on smartphones (<768px), sleek Phone Bezel on Desktop (>=768px) */}
+      {/* Full screen on smartphones (<768px), centered Phone Screen on Desktop (>=768px) */}
       <div className="w-full h-full md:w-[412px] md:h-[852px] md:max-h-[92vh] md:rounded-[42px] md:border-[8px] md:border-slate-800 md:shadow-2xl overflow-hidden relative bg-slate-950">
         {mobileContent}
-      </div>
-
-      {/* Desktop Companion QR Card */}
-      <div className="hidden lg:flex flex-col max-w-xs ml-10 p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
-        <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-          <Smartphone className="w-5 h-5" />
-          <span>Mobile-Only Collector PWA</span>
-        </div>
-        <p className="text-xs text-slate-300 leading-relaxed">
-          Open this URL on your smartphone (via LAN or Tailscale) and tap{' '}
-          <strong>Add to Home Screen</strong> to run it full-screen like a native driver app:
-        </p>
-        <div className="bg-white p-3 rounded-2xl w-fit mx-auto">
-          <img
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(shareUrl)}`}
-            alt="Scan Collector PWA URL"
-            className="w-36 h-36"
-          />
-        </div>
-        <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-center text-emerald-300 break-all">
-          {shareUrl}
-        </div>
       </div>
     </div>
   );
