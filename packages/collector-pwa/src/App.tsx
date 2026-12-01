@@ -920,8 +920,8 @@ export const App: React.FC = () => {
                 </div>
               </div>
               <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-                <div className="text-slate-400">{tr(lang, 'Fuel Saved', 'ประหยัดเชื้อเพลิง')}</div>
-                <div className="text-sm font-bold text-amber-300">฿{completedSummary.fuelSavedThb}</div>
+                <div className="text-slate-400">{tr(lang, 'Duration', 'เวลาที่ใช้')}</div>
+                <div className="text-sm font-bold text-amber-300">{completedSummary.durationMin} min</div>
               </div>
             </div>
 

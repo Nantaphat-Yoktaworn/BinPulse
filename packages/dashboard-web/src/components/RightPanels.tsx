@@ -214,7 +214,7 @@ export const RightPanels: React.FC<Props> = ({
           }`}
         >
           <RouteIcon className="w-3.5 h-3.5" />
-          {tr(lang, 'Routes & ROI', 'เส้นทาง & ROI')}
+          {tr(lang, 'Routes', 'เส้นทาง')}
         </button>
 
         <button
@@ -344,31 +344,27 @@ export const RightPanels: React.FC<Props> = ({
             {/* Active Route View */}
             {activeRoute && (
               <div className="space-y-3">
-                {/* Executive Business ROI Comparison Card */}
+                {/* Route Efficiency Comparison Card (Distance, Time & CO2) */}
                 <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-950/60 to-slate-950 border border-emerald-500/30 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                      {tr(lang, 'Executive ROI vs. Fixed All-Bin Tour', 'ผลประหยัดเทียบกับการวิ่งเก็บทุกถังแบบเดิม')}
+                      {tr(lang, 'Efficiency vs. Fixed All-Bin Tour', 'เปรียบเทียบกับการวิ่งเก็บทุกถังแบบเดิม')}
                     </span>
                     <span className="text-[10px] text-slate-400">
                       {activeRoute.plannedDistanceKm} km vs {activeRoute.fixedBaselineKm} km
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-2 text-center">
+                  <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800">
-                      <div className="text-sm font-bold text-emerald-400">-{activeRoute.distanceSavedKm}</div>
-                      <div className="text-[10px] text-slate-400">km saved</div>
+                      <div className="text-sm font-bold text-emerald-400">-{activeRoute.distanceSavedKm} km</div>
+                      <div className="text-[10px] text-slate-400">{tr(lang, 'Distance', 'ระยะทางลดลง')}</div>
                     </div>
                     <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800">
-                      <div className="text-sm font-bold text-sky-400">-{activeRoute.timeSavedMin}m</div>
-                      <div className="text-[10px] text-slate-400">{tr(lang, 'Time', 'เวลา')}</div>
+                      <div className="text-sm font-bold text-sky-400">-{activeRoute.timeSavedMin} min</div>
+                      <div className="text-[10px] text-slate-400">{tr(lang, 'Time Saved', 'ประหยัดเวลา')}</div>
                     </div>
                     <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800">
-                      <div className="text-sm font-bold text-amber-300">฿{activeRoute.fuelSavedThb}</div>
-                      <div className="text-[10px] text-slate-400">{tr(lang, 'Fuel', 'ค่าเชื้อเพลิง')}</div>
-                    </div>
-                    <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800">
-                      <div className="text-sm font-bold text-teal-300">-{activeRoute.co2SavedKg}kg</div>
+                      <div className="text-sm font-bold text-teal-300">-{activeRoute.co2SavedKg} kg</div>
                       <div className="text-[10px] text-slate-400">CO₂</div>
                     </div>
                   </div>
@@ -506,7 +502,7 @@ export const RightPanels: React.FC<Props> = ({
                     <div className="text-[11px] text-slate-300 flex flex-wrap gap-x-3">
                       <span>{tr(lang, 'Actual:', 'วิ่งจริง:')} {rh.summary?.actualDistanceKm ?? rh.plannedDistanceKm} km</span>
                       <span>• {tr(lang, 'Waste:', 'ปริมาณขยะ:')} {rh.summary?.wasteCollectedLiters ?? 0} L</span>
-                      <span className="text-emerald-400">• Saved ฿{rh.fuelSavedThb}</span>
+                      <span className="text-sky-400">• {rh.summary?.durationMin ?? 1} min</span>
                     </div>
                   </div>
                 ))}
@@ -785,7 +781,7 @@ export const RightPanels: React.FC<Props> = ({
                   <div>
                     <div className="font-semibold text-white">{trk.name}</div>
                     <div className="text-[10px] text-slate-400">
-                      Plate: {trk.licensePlate} • Cap: {trk.capacityLiters}L • ฿{trk.costPerKmThb}/km
+                      Plate: {trk.licensePlate} • Cap: {trk.capacityLiters} L
                     </div>
                   </div>
                   <button
