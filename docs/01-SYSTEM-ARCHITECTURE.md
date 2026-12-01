@@ -145,8 +145,8 @@ Following the workspace's **Docker-First** architecture and avoiding all occupie
 | `binpulse-dashboard` | Multi-stage `node:22-alpine` → `nginx:alpine` | `80` | **`0.0.0.0:4520`** | SaaS Management Portal (`SUPER_ADMIN`, `SITE_ADMIN`, `SITE_OPERATOR`) |
 | `binpulse-collector` | Multi-stage `node:22-alpine` → `nginx:alpine` | `80` | **`0.0.0.0:4522`** | Installable Collector Mobile PWA (`COLLECTOR` full-screen map + live GPS) |
 
-- **SaaS Dashboard Portal (LAN / Tailscale):** `http://192.168.20.2:4520` / `http://100.93.155.32:4520`
-- **Collector Mobile PWA (LAN / Tailscale):** `http://192.168.20.2:4522` / `http://100.93.155.32:4522` *(plus `tailscale serve` HTTPS support for mobile Safari/Chrome real GPS)*
+- **SaaS Dashboard Portal:** `http://localhost:4520` *(or LAN/VPN `http://<server-ip>:4520`)*
+- **Collector Mobile PWA:** `http://localhost:4522` *(plus `tailscale serve` HTTPS support for mobile Safari/Chrome real GPS)*
 
 ### Repository Structure to Build Upon Approval
 ```text

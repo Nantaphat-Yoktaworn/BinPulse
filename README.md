@@ -17,12 +17,12 @@ docker compose up -d --build
 ./scripts/down.sh
 ```
 
-### Live Endpoints on `nnnnsv`
+### Live Endpoints
 
-| Application | LAN URL | Tailscale VPN URL | Target Users |
+| Application | Local URL | LAN / Tailscale Example | Target Users |
 |---|---|---|---|
-| **1. SaaS Management Web Portal** | `http://192.168.20.2:4520` | `http://100.93.155.32:4520` | `SUPER_ADMIN`, `SITE_ADMIN`, `SITE_OPERATOR` |
-| **2. Collector Mobile PWA** | `http://192.168.20.2:4522` | `http://100.93.155.32:4522` | `COLLECTOR` *(Installable iOS/Android App)* |
+| **1. SaaS Management Web Portal** | `http://localhost:4520` | `http://<server-ip>:4520` | `SUPER_ADMIN`, `SITE_ADMIN`, `SITE_OPERATOR` |
+| **2. Collector Mobile PWA** | `http://localhost:4522` | `http://<server-ip>:4522` | `COLLECTOR` *(Installable iOS/Android App)* |
 | **3. Eclipse Mosquitto MQTT** | `127.0.0.1:4523` (`:1883` internal) | — | LoRaWAN ChirpStack uplink ingestion |
 
 > **Tip for Outdoor Phone GPS on Presentation Day:**  
@@ -44,10 +44,11 @@ Both login screens include a **1-click Presentation Quick-Fill** helper:
 
 ---
 
-## Architecture, Hardware & BOM Documentation
+## Architecture, Handoff & BOM Documentation
 
 | Document | Description |
 |---|---|
+| **[`HANDOFF.md`](./HANDOFF.md)** | **Start Here (For Groupmates & AI Agents):** Quick-start setup, codebase map, product guardrails, MQTT test snippet, and suggested next tasks |
 | [`docs/01-SYSTEM-ARCHITECTURE.md`](./docs/01-SYSTEM-ARCHITECTURE.md) | Master product strategy, CE452 rubric mapping, end-to-end LoRaWAN → MQTT → TimescaleDB → WebSocket architecture, multi-site data schema, and Docker blueprint |
 | [`docs/02-WSN-HARDWARE-AND-BOM.md`](./docs/02-WSN-HARDWARE-AND-BOM.md) | Commercial sensor pod design (`RAK3172 STM32WLE5CC` + `DFRobot A02YYUW IP67` + `ER26500 Li-SOCl2`), Thailand NBTC `TS 1033-2560` (`AS923`) compliance, `10-byte` binary payload codec, RF link budget (`SF7–SF12`), `5+ year` battery proof, and itemized **BOM tables** |
 | [`docs/03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md`](./docs/03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md) | Hybrid Diurnal + EWMA Time-to-Full forecasting, shift-window stop selection, OSRM + 2-opt/CVRP routing engine, executive ROI metrics (`km`, `time`, `THB`, `CO₂`), and multi-site LoRaWAN simulator |
