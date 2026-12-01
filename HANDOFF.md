@@ -14,8 +14,8 @@
 
 ### Run Full Stack in Docker
 ```bash
-git clone https://github.com/Nantaphat-Yoktaworn/CE452-final-project.git
-cd CE452-final-project
+git clone https://github.com/Nantaphat-Yoktaworn/BinPulse.git
+cd BinPulse
 
 # Build & start all 5 containers (Mosquitto MQTT, TimescaleDB, API, Dashboard, Collector PWA)
 docker compose up -d --build
