@@ -1,0 +1,129 @@
+services:
+  binpulse-mosquitto:
+    image: eclipse-mosquitto:2-openssl
+    container_name: binpulse-mosquitto
+    restart: unless-stopped
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:4523:1883"
+    deploy:
+      resources:
+        limits:
+          memory: 48M
+
+  binpulse-db:
+    image: timescale/timescaledb:latest-pg16
+    container_name: binpulse-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-binpulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-binpulse_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-binpulse}
+      TZ: Asia/Bangkok
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_connections=40
+      - -c
+      - timescaledb.telemetry_level=off
+    volumes:
+      - binpulse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-binpulse} -d ${POSTGRES_DB:-binpulse}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+
+  binpulse-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    image: binpulse-api:latest
+    container_name: binpulse-api
+    restart: unless-stopped
+    depends_on:
+      binpulse-db:
+        condition: service_healthy
+      binpulse-mosquitto:
+        condition: service_started
+    environment:
+      PORT: "4000"
+      HOST: "0.0.0.0"
+      DATABASE_URL: postgres://${POSTGRES_USER:-binpulse}:${POSTGRES_PASSWORD:-binpulse_secret}@binpulse-db:5432/${POSTGRES_DB:-binpulse}
+      MQTT_URL: mqtt://binpulse-mosquitto:1883
+      JWT_SECRET: ${JWT_SECRET:-binpulse-ce452-production-jwt-secret-2026}
+      OSRM_BASE_URL: ${OSRM_BASE_URL:-https://router.project-osrm.org}
+      TZ: Asia/Bangkok
+    deploy:
+      resources:
+        limits:
+          memory: 192M
+
+  binpulse-simulator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: simulator
+    image: binpulse-simulator:latest
+    container_name: binpulse-simulator
+    restart: unless-stopped
+    depends_on:
+      binpulse-api:
+        condition: service_started
+      binpulse-mosquitto:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-binpulse}:${POSTGRES_PASSWORD:-binpulse_secret}@binpulse-db:5432/${POSTGRES_DB:-binpulse}
+      MQTT_URL: mqtt://binpulse-mosquitto:1883
+      TZ: Asia/Bangkok
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  binpulse-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dashboard
+    image: binpulse-dashboard:latest
+    container_name: binpulse-dashboard
+    restart: unless-stopped
+    depends_on:
+      - binpulse-api
+    ports:
+      - "0.0.0.0:4520:80"
+    deploy:
+      resources:
+        limits:
+          memory: 48M
+
+  binpulse-collector:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: collector
+    image: binpulse-collector:latest
+    container_name: binpulse-collector
+    restart: unless-stopped
+    depends_on:
+      - binpulse-api
+    ports:
+      - "0.0.0.0:4522:80"
+    deploy:
+      resources:
+        limits:
+          memory: 48M
+
+volumes:
+  binpulse_pgdata:
