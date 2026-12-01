@@ -5,6 +5,7 @@
 > **Companion Specs:**  
 > - [02-WSN-HARDWARE-AND-BOM.md](./02-WSN-HARDWARE-AND-BOM.md) — Edge Node Hardware, NBTC AS923 LoRaWAN, Link/Power Budgets & Editable BOM  
 > - [03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md](./03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md) — Time-to-Full Forecasting, OSRM + 2-opt/CVRP Routing, ROI & WSN Simulator  
+> - [04-MULTI-TENANT-RBAC-AND-MOBILE-PWA.md](./04-MULTI-TENANT-RBAC-AND-MOBILE-PWA.md) — 4-Tier SaaS RBAC, Portal Split (`:4520` vs `:4522` Mobile PWA) & Live Truck GPS  
 > - [Route.md](../Route.md) — Baseline Daily Route & Collection Specification
 
 ---
@@ -139,12 +140,13 @@ Following the workspace's **Docker-First** architecture and avoiding all occupie
 |---|---|---|---|---|
 | `binpulse-mosquitto` | `eclipse-mosquitto:2-openssl` | `1883` | `127.0.0.1:4523` | Real MQTT v3.1.1/v5 Broker for LoRaWAN uplinks |
 | `binpulse-db` | `timescale/timescaledb:latest-pg16` | `5432` | *(internal network)* | Relational + Time-Series Hypertable storage |
-| `binpulse-api` | Multi-stage `node:22-alpine` (`Dockerfile`) | `4000` | *(proxied via web)* | Fastify REST API + WebSocket + MQTT Ingestion + Forecaster + Router |
-| `binpulse-simulator` | Multi-stage `node:22-alpine` (`Dockerfile`) | — | *(MQTT + DB sync)* | Virtual `RAK3172` Fleet + Path-Loss RF Engine |
-| `binpulse-web` | Multi-stage `node:22-alpine` → `nginx:alpine` | `80` | **`0.0.0.0:4520`** | Production React SPA + Nginx reverse proxy (`/api`, `/ws`) |
+| `binpulse-api` | Multi-stage `node:22-alpine` (`Dockerfile`) | `4000` | *(proxied via web/pwa)* | Fastify REST API + JWT/RBAC + WS Hub + MQTT Ingest + Forecaster + Router |
+| `binpulse-simulator` | Multi-stage `node:22-alpine` (`Dockerfile`) | — | *(MQTT + DB sync)* | Virtual `RAK3172` Fleet + Path-Loss RF Engine (`SUPER_ADMIN` controlled) |
+| `binpulse-dashboard` | Multi-stage `node:22-alpine` → `nginx:alpine` | `80` | **`0.0.0.0:4520`** | SaaS Management Portal (`SUPER_ADMIN`, `SITE_ADMIN`, `SITE_OPERATOR`) |
+| `binpulse-collector` | Multi-stage `node:22-alpine` → `nginx:alpine` | `80` | **`0.0.0.0:4522`** | Installable Collector Mobile PWA (`COLLECTOR` full-screen map + live GPS) |
 
-- **LAN Access:** `http://192.168.20.2:4520`
-- **Tailscale Access (Phone Driver Mode + Laptop Demo):** `http://100.93.155.32:4520`
+- **SaaS Dashboard Portal (LAN / Tailscale):** `http://192.168.20.2:4520` / `http://100.93.155.32:4520`
+- **Collector Mobile PWA (LAN / Tailscale):** `http://192.168.20.2:4522` / `http://100.93.155.32:4522` *(plus `tailscale serve` HTTPS support for mobile Safari/Chrome real GPS)*
 
 ### Repository Structure to Build Upon Approval
 ```text
@@ -153,15 +155,17 @@ CE452-final-project/
 ├── docs/
 │   ├── 01-SYSTEM-ARCHITECTURE.md                      # Master cloud, DB, UI & business spec
 │   ├── 02-WSN-HARDWARE-AND-BOM.md                     # Hardware circuit, AS923 RF, power & BOM
-│   └── 03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md    # Forecasting, OSRM+CVRP & simulator math
+│   ├── 03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md    # Forecasting, OSRM+CVRP & simulator math
+│   └── 04-MULTI-TENANT-RBAC-AND-MOBILE-PWA.md         # 4-tier RBAC, Portal split & Collector PWA
 ├── packages/
-│   ├── shared/        # Shared TypeScript types, 10-byte LoRa binary codec & RF path-loss math
-│   ├── backend/       # Fastify API, TimescaleDB migrations/seeds, Forecasting, 2-opt/CVRP + OSRM
-│   ├── simulator/     # Virtual LoRaWAN node fleet publishing ChirpStack MQTT frames
-│   └── frontend/      # Bilingual (EN/TH) React + Tailwind + Leaflet Web & Driver UI
-├── mosquitto/         # Eclipse Mosquitto broker config
-├── scripts/           # Convenience start/stop/logs/test helper scripts
-├── Dockerfile         # Production multi-stage build
-├── docker-compose.yml # One-command deployment (`docker compose up -d`)
+│   ├── shared/         # Shared TypeScript types, 10-byte LoRa binary codec & RF path-loss math
+│   ├── backend/        # Fastify API, JWT RBAC, TimescaleDB, Forecasting, 2-opt/CVRP + OSRM + WS
+│   ├── simulator/      # Virtual LoRaWAN node fleet publishing ChirpStack MQTT frames
+│   ├── dashboard-web/  # Bilingual (EN/TH) SaaS Portal (:4520) for Super/Site Admins & Operators
+│   └── collector-pwa/  # Mobile-Only Installable PWA (:4522) with full-screen map & live Truck GPS
+├── mosquitto/          # Eclipse Mosquitto broker config
+├── scripts/            # Convenience start/stop/logs/test helper scripts
+├── Dockerfile          # Production multi-stage build
+├── docker-compose.yml  # One-command deployment (`docker compose up -d`)
 └── .dockerignore
 ```

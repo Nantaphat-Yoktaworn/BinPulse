@@ -12,6 +12,7 @@
 | [`docs/01-SYSTEM-ARCHITECTURE.md`](./docs/01-SYSTEM-ARCHITECTURE.md) | Master product strategy, CE452 rubric mapping, end-to-end LoRaWAN → MQTT → TimescaleDB → WebSocket architecture, multi-site data schema, modular UI views, and Docker deployment blueprint |
 | [`docs/02-WSN-HARDWARE-AND-BOM.md`](./docs/02-WSN-HARDWARE-AND-BOM.md) | Commercial sensor pod design (`RAK3172 STM32WLE5CC` + `DFRobot A02YYUW IP67` + `ER26500 Li-SOCl2`), Thailand NBTC `TS 1033-2560` (`AS923`) compliance, `10-byte` binary payload codec, RF link budget (`SF7–SF12`), `5+ year` battery proof, and itemized **BOM tables** |
 | [`docs/03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md`](./docs/03-CLOUD-ANALYTICS-ROUTING-AND-SIMULATOR.md) | Hybrid Diurnal + EWMA Time-to-Full forecasting, shift-window stop selection, OSRM + 2-opt/CVRP routing engine, executive ROI metrics (`km`, `time`, `THB`, `CO₂`), and multi-site LoRaWAN simulator (**BU Rangsit Campus** & **Rangsit/Khlong Luang Municipality**) |
+| [`docs/04-MULTI-TENANT-RBAC-AND-MOBILE-PWA.md`](./docs/04-MULTI-TENANT-RBAC-AND-MOBILE-PWA.md) | 4-tier SaaS RBAC (`SUPER_ADMIN`, `SITE_ADMIN`, `SITE_OPERATOR`, `COLLECTOR`), separated Web Portal (`:4520`) vs. Installable Collector Mobile PWA (`:4522`), full-screen map tap-to-collect UX, and live dual-synced Truck GPS tracking |
 | [`Route.md`](./Route.md) | Baseline Thai-language daily waste collection route & state-machine specification (`เส้นทางการเก็บประจำวัน`) |
 
 ---
