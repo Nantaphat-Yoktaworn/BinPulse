@@ -103,7 +103,20 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Restore token on startup
+  // Auto-sign-out if JWT expires or account is deactivated
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setToken(null);
+      setUser(null);
+      setSite(null);
+      setActiveRoute(null);
+      setSelectedBinId(null);
+    };
+    window.addEventListener('binpulse:pwa-unauthorized', onUnauthorized);
+    return () => window.removeEventListener('binpulse:pwa-unauthorized', onUnauthorized);
+  }, []);
+
+  // Restore token on startup — await loadSiteSnapshot BEFORE flipping booting=false so mapContainerRef mounts cleanly!
   useEffect(() => {
     const token = getToken();
     if (!token) {
@@ -111,33 +124,39 @@ export const App: React.FC = () => {
       return;
     }
     pwaFetch<{ user: AuthUser; sites: Site[] }>('/api/auth/me')
-      .then((res) => {
+      .then(async (res) => {
         if (res.user.role !== 'COLLECTOR') {
           setToken(null);
           return;
         }
         setUser(res.user);
         if (res.sites[0]) {
-          loadSiteSnapshot(res.sites[0].id);
+          await loadSiteSnapshot(res.sites[0].id);
         }
       })
       .catch(() => setToken(null))
       .finally(() => setBooting(false));
   }, [loadSiteSnapshot]);
 
-  // Flush offline queued taps when online
+  // Flush offline queued taps on reconnect AND on startup if already online
   useEffect(() => {
-    const onOnline = async () => {
+    const syncQueue = async () => {
+      if (!navigator.onLine) return;
       const flushed = await flushOfflineQueue();
       setOfflineCount(getOfflineQueue().length);
       if (flushed > 0 && site) loadSiteSnapshot(site.id);
     };
-    window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
-  }, [site, loadSiteSnapshot]);
+    if (user && site && getOfflineQueue().length > 0) {
+      syncQueue();
+    }
+    window.addEventListener('online', syncQueue);
+    return () => window.removeEventListener('online', syncQueue);
+  }, [user, site, loadSiteSnapshot]);
 
-  // Determine the Collector's assigned Trip (or fallback to Trip #1)
+  // Determine the Collector's assigned Trip — prioritize incomplete trips so multi-trip CVRP advances cleanly!
   const myTrip =
+    activeRoute?.trips.find((t) => t.assignedCollectorId === user?.id && t.status !== 'completed') ??
+    activeRoute?.trips.find((t) => t.status !== 'completed') ??
     activeRoute?.trips.find((t) => t.assignedCollectorId === user?.id) ??
     activeRoute?.trips[0] ??
     null;
@@ -183,14 +202,28 @@ export const App: React.FC = () => {
               prev.map((x) => (x.id === d.binId ? { ...x, fillPct: d.fillPct, tempC: d.tempC } : x))
             );
           } else if (msg.type === 'bin:created') {
-            setBins((prev) => [...prev, msg.data]);
+            setBins((prev) => (prev.some((x) => x.id === msg.data.id) ? prev : [...prev, msg.data]));
+          } else if (msg.type === 'bin:deleted') {
+            setBins((prev) => prev.filter((x) => x.id !== msg.data.binId));
+            setSelectedBinId((prev) => (prev === msg.data.binId ? null : prev));
+          } else if (msg.type === 'site:updated') {
+            setSite(msg.data);
+          } else if (msg.type === 'truck:created') {
+            setTrucks((prev) => (prev.some((t) => t.id === msg.data.id) ? prev : [...prev, msg.data]));
+          } else if (msg.type === 'truck:deleted') {
+            setTrucks((prev) => prev.filter((t) => t.id !== msg.data.truckId));
           }
         } catch {
           // ignore
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
+        if (ev.code === 4001 || ev.code === 4002) {
+          setToken(null);
+          setUser(null);
+          return;
+        }
         if (!closed) timer = setTimeout(connect, 2500);
       };
     };
@@ -262,11 +295,12 @@ export const App: React.FC = () => {
     return () => navigator.geolocation.clearWatch(watchId);
   }, [user, site, broadcastTruckPos, lang]);
 
-  // Initialize Full-Screen Leaflet Map once logged in
+  // Initialize Full-Screen Leaflet Map once logged in and boot screen has exited
   useEffect(() => {
-    if (!user || !site || !mapContainerRef.current || mapInstanceRef.current) return;
+    if (booting || !user || !site || !mapContainerRef.current || mapInstanceRef.current) return;
 
-    const map = L.map(mapContainerRef.current, {
+    const containerEl = mapContainerRef.current;
+    const map = L.map(containerEl, {
       center: [site.centerLat, site.centerLng],
       zoom: site.defaultZoom,
       zoomControl: false,
@@ -282,18 +316,30 @@ export const App: React.FC = () => {
     binsLayerRef.current = L.layerGroup().addTo(map);
     mapInstanceRef.current = map;
 
+    requestAnimationFrame(() => map.invalidateSize());
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.invalidateSize();
+          })
+        : null;
+    resizeObserver?.observe(containerEl);
+
     return () => {
+      resizeObserver?.disconnect();
       map.remove();
       mapInstanceRef.current = null;
+      routeLayerRef.current = null;
+      binsLayerRef.current = null;
       truckMarkerRef.current = null;
     };
-  }, [user, site?.id]);
+  }, [booting, user, site?.id]);
 
   // Draw Route Polyline + Depot
   useEffect(() => {
     const layer = routeLayerRef.current;
     const map = mapInstanceRef.current;
-    if (!layer || !map || !site) return;
+    if (booting || !layer || !map || !site) return;
     layer.clearLayers();
 
     L.marker([site.depotLat, site.depotLng], {
@@ -313,12 +359,12 @@ export const App: React.FC = () => {
       }).addTo(layer);
       map.fitBounds(poly.getBounds(), { padding: [42, 42] });
     }
-  }, [site, myTrip?.id]);
+  }, [booting, site, myTrip?.id]);
 
   // Draw Interactive Trash Can Icons (Tap to open Collect Sheet!)
   useEffect(() => {
     const layer = binsLayerRef.current;
-    if (!layer || !site) return;
+    if (booting || !layer || !site) return;
     layer.clearLayers();
 
     const stopMap = new Map<string, RouteStop>();
@@ -376,12 +422,12 @@ export const App: React.FC = () => {
       marker.on('click', () => setSelectedBinId(bin.id));
       marker.addTo(layer);
     }
-  }, [bins, site, myTrip, selectedBinId]);
+  }, [booting, bins, site, myTrip, selectedBinId]);
 
   // Render Live Truck Icon on Collector PWA Map
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !truckCoords) return;
+    if (booting || !map || !truckCoords) return;
 
     const iconHtml = `
       <div style="
@@ -405,7 +451,7 @@ export const App: React.FC = () => {
     } else {
       truckMarkerRef.current.setLatLng([truckCoords.lat, truckCoords.lng]);
     }
-  }, [truckCoords, truckHeading]);
+  }, [booting, truckCoords, truckHeading]);
 
   const submitLogin = async (targetEmail = email, targetPassword = password) => {
     setLoginErr(null);
@@ -442,12 +488,15 @@ export const App: React.FC = () => {
       }
       setBins((prev) => prev.map((b) => (b.id === binId ? { ...b, fillPct: 0 } : b)));
       setSelectedBinId(null);
-    } catch {
-      // Offline fallback queue!
-      enqueueOfflineAction({ path, queuedAt: new Date().toISOString() });
-      setOfflineCount(getOfflineQueue().length);
-      setBins((prev) => prev.map((b) => (b.id === binId ? { ...b, fillPct: 0 } : b)));
-      setSelectedBinId(null);
+    } catch (err: any) {
+      if (err?.isNetworkError || !navigator.onLine || (err?.status >= 502 && err?.status <= 504)) {
+        enqueueOfflineAction({ path, queuedAt: new Date().toISOString() });
+        setOfflineCount(getOfflineQueue().length);
+        setBins((prev) => prev.map((b) => (b.id === binId ? { ...b, fillPct: 0 } : b)));
+        setSelectedBinId(null);
+      } else if (err?.status !== 401) {
+        alert(err?.message ?? 'Failed to mark bin collected');
+      }
     } finally {
       setBusyAction(false);
     }
@@ -469,10 +518,14 @@ export const App: React.FC = () => {
         setActiveRoute(res.route);
       }
       setSelectedBinId(null);
-    } catch {
-      enqueueOfflineAction({ path, body: { reason }, queuedAt: new Date().toISOString() });
-      setOfflineCount(getOfflineQueue().length);
-      setSelectedBinId(null);
+    } catch (err: any) {
+      if (err?.isNetworkError || !navigator.onLine || (err?.status >= 502 && err?.status <= 504)) {
+        enqueueOfflineAction({ path, body: { reason }, queuedAt: new Date().toISOString() });
+        setOfflineCount(getOfflineQueue().length);
+        setSelectedBinId(null);
+      } else if (err?.status !== 401) {
+        alert(err?.message ?? 'Failed to skip bin');
+      }
     } finally {
       setBusyAction(false);
     }

@@ -29,6 +29,9 @@ export async function apiFetch<T = any>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/login')) {
+      window.dispatchEvent(new CustomEvent('binpulse:unauthorized'));
+    }
     const err: any = new Error(data.message || data.error || `HTTP ${res.status}`);
     err.status = res.status;
     err.code = data.error;

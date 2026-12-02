@@ -70,6 +70,31 @@ export const App: React.FC = () => {
     });
   };
 
+  // Auto-sign-out if JWT expires or account is deactivated
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setStoredToken(null);
+      setUser(null);
+      setCurrentSite(null);
+      setSelectedBinId(null);
+    };
+    window.addEventListener('binpulse:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('binpulse:unauthorized', onUnauthorized);
+  }, []);
+
+  // Allow Escape key to cancel map placement / move mode
+  useEffect(() => {
+    if (placementMode === 'none') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPlacementMode('none');
+        setPendingCoords(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [placementMode]);
+
   // Restore JWT session on mount
   useEffect(() => {
     const token = getStoredToken();
@@ -190,12 +215,39 @@ export const App: React.FC = () => {
           }
 
           if (msg.type === 'bin:created') {
-            setBins((prev) => [...prev, msg.data]);
+            setBins((prev) => (prev.some((b) => b.id === msg.data.id) ? prev : [...prev, msg.data]));
             return;
           }
 
           if (msg.type === 'bin:deleted') {
             setBins((prev) => prev.filter((b) => b.id !== msg.data.binId));
+            setSelectedBinId((prev) => {
+              if (prev === msg.data.binId) {
+                setPlacementMode((m) => (m === 'move_bin' ? 'none' : m));
+                return null;
+              }
+              return prev;
+            });
+            return;
+          }
+
+          if (msg.type === 'site:updated') {
+            const updatedSite = msg.data as Site;
+            setCurrentSite((prev) => (prev && prev.id === updatedSite.id ? updatedSite : prev));
+            setSites((prev) => prev.map((s) => (s.id === updatedSite.id ? updatedSite : s)));
+            return;
+          }
+
+          if (msg.type === 'truck:created') {
+            const trk = msg.data as Truck;
+            setTrucks((prev) => (prev.some((t) => t.id === trk.id) ? prev : [...prev, trk]));
+            return;
+          }
+
+          if (msg.type === 'truck:deleted') {
+            const { truckId } = msg.data as { truckId: string };
+            setTrucks((prev) => prev.filter((t) => t.id !== truckId));
+            setTruckPositions((prev) => prev.filter((p) => p.truckId !== truckId));
             return;
           }
 
@@ -241,7 +293,12 @@ export const App: React.FC = () => {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
+        if (ev.code === 4001 || ev.code === 4002) {
+          setStoredToken(null);
+          setUser(null);
+          return;
+        }
         if (!closedIntentionally) {
           reconnectTimer = setTimeout(connectWs, 2500);
         }
@@ -284,12 +341,16 @@ export const App: React.FC = () => {
   const handleMapPickLocation = async (coords: LatLng) => {
     if (!currentSite) return;
     if (placementMode === 'move_depot') {
-      await apiFetch(`/api/sites/${currentSite.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ depotLat: coords.lat, depotLng: coords.lng }),
-      });
-      setPlacementMode('none');
-      loadSiteOverview(currentSite.id);
+      try {
+        await apiFetch(`/api/sites/${currentSite.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ depotLat: coords.lat, depotLng: coords.lng }),
+        });
+        setPlacementMode('none');
+        loadSiteOverview(currentSite.id);
+      } catch (err) {
+        console.error('Move depot error:', err);
+      }
       return;
     }
     if (placementMode === 'move_bin' && selectedBinId) {
@@ -646,12 +707,16 @@ export const App: React.FC = () => {
 
                     <button
                       onClick={async () => {
-                        await apiFetch(`/api/sites/${currentSite.id}/bins/${selectedBin.id}`, {
-                          method: 'DELETE',
-                        });
-                        setSelectedBinId(null);
-                        setPlacementMode('none');
-                        loadSiteOverview(currentSite.id);
+                        try {
+                          await apiFetch(`/api/sites/${currentSite.id}/bins/${selectedBin.id}`, {
+                            method: 'DELETE',
+                          });
+                          setSelectedBinId(null);
+                          setPlacementMode('none');
+                          loadSiteOverview(currentSite.id);
+                        } catch (err) {
+                          console.error('Remove bin error:', err);
+                        }
                       }}
                       className="flex items-center gap-1 text-[11px] text-red-400 hover:text-red-300"
                     >

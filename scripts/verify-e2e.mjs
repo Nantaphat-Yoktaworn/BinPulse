@@ -80,7 +80,35 @@ async function run() {
     body: { lat: 14.039, lng: 100.611, devEui: 'AC1F09FFFE999999' },
   });
   assert.equal(operatorConfigAttempt.status, 403);
-  console.log('   ✓ RBAC boundaries verified');
+
+  // Verify SSRF webhook protection & coordinate/self-delete guards
+  const ssrfLoopback = await req(DASHBOARD_URL, `/api/sites/${buSiteId}/test-webhook`, {
+    method: 'POST',
+    token: buAdminAuth.token,
+    body: { webhookUrl: 'http://127.0.0.1:4000/api/health' },
+  });
+  assert.equal(ssrfLoopback.status, 400);
+
+  const ssrfMappedV6 = await req(DASHBOARD_URL, `/api/sites/${buSiteId}`, {
+    method: 'PATCH',
+    token: buAdminAuth.token,
+    body: { webhookUrl: 'https://[::ffff:127.0.0.1]/webhook' },
+  });
+  assert.equal(ssrfMappedV6.status, 400);
+
+  const invalidCoordsAttempt = await req(DASHBOARD_URL, `/api/sites/${buSiteId}/bins`, {
+    method: 'POST',
+    token: buAdminAuth.token,
+    body: { lat: 145.0, lng: 100.611, devEui: 'AC1F09FFFE999999' },
+  });
+  assert.equal(invalidCoordsAttempt.status, 400);
+
+  const selfDeleteAttempt = await req(DASHBOARD_URL, `/api/sites/${buSiteId}/users/${buAdminAuth.user.id}`, {
+    method: 'DELETE',
+    token: buAdminAuth.token,
+  });
+  assert.equal(selfDeleteAttempt.status, 400);
+  console.log('   ✓ RBAC boundaries, SSRF webhook protection & input validation verified');
 
   // Verify Add + Move + Delete on temporary test bin without altering existing campus bin values!
   const invRes = await req(DASHBOARD_URL, `/api/sites/${buSiteId}/inventory`, {

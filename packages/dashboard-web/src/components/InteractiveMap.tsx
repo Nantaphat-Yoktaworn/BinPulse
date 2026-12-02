@@ -90,10 +90,21 @@ export const InteractiveMap: React.FC<Props> = ({
       }
     });
 
+    const containerEl = containerRef.current;
     mapRef.current = map;
     lastSiteIdRef.current = site.id;
 
+    requestAnimationFrame(() => map.invalidateSize());
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.invalidateSize();
+          })
+        : null;
+    resizeObserver?.observe(containerEl);
+
     return () => {
+      resizeObserver?.disconnect();
       map.remove();
       mapRef.current = null;
     };

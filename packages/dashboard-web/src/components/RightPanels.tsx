@@ -78,6 +78,8 @@ export const RightPanels: React.FC<Props> = ({
   const [fullThreshold, setFullThreshold] = useState(site.fullThresholdPct);
   const [allowSelfDispatch, setAllowSelfDispatch] = useState(site.allowDriverSelfDispatch);
   const [webhookStatusMsg, setWebhookStatusMsg] = useState<string | null>(null);
+  const [webhookStatusIsErr, setWebhookStatusIsErr] = useState(false);
+  const [teamErrMsg, setTeamErrMsg] = useState<string | null>(null);
   const [siteUsers, setSiteUsers] = useState<any[]>([]);
 
   // New Truck Form
@@ -101,7 +103,7 @@ export const RightPanels: React.FC<Props> = ({
     apiFetch<{ routes: RoutePlan[] }>(`/api/sites/${site.id}/routes/history`)
       .then((r) => setRouteHistory(r.routes))
       .catch(() => {});
-  }, [site.id, activeRoute?.status]);
+  }, [site.id, activeRoute?.id, activeRoute?.status]);
 
   useEffect(() => {
     if (activeTab === 'config' && canConfigSite) {
@@ -677,7 +679,7 @@ export const RightPanels: React.FC<Props> = ({
 
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">
-                  Discord / Slack / HTTP Webhook URL (Fire &gt;60°C &amp; Overflow Alerts)
+                  Discord / Slack / HTTPS Webhook URL (Fire &gt;60°C &amp; Overflow Alerts)
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -689,13 +691,21 @@ export const RightPanels: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={async () => {
+                      setWebhookStatusIsErr(false);
                       try {
-                        await apiFetch(`/api/sites/${site.id}/test-webhook`, {
+                        const r = await apiFetch<{ ok: boolean; status: number }>(`/api/sites/${site.id}/test-webhook`, {
                           method: 'POST',
                           body: JSON.stringify({ webhookUrl }),
                         });
-                        setWebhookStatusMsg('Test webhook delivered!');
+                        if (r.ok) {
+                          setWebhookStatusIsErr(false);
+                          setWebhookStatusMsg('Test webhook delivered!');
+                        } else {
+                          setWebhookStatusIsErr(true);
+                          setWebhookStatusMsg(`Remote endpoint returned HTTP ${r.status}`);
+                        }
                       } catch (e: any) {
+                        setWebhookStatusIsErr(true);
                         setWebhookStatusMsg(`Failed: ${e.message}`);
                       }
                     }}
@@ -704,21 +714,31 @@ export const RightPanels: React.FC<Props> = ({
                     <Send className="w-3 h-3" /> Test
                   </button>
                 </div>
-                {webhookStatusMsg && <p className="text-[10px] text-emerald-400 mt-1">{webhookStatusMsg}</p>}
+                {webhookStatusMsg && (
+                  <p className={`text-[10px] mt-1 ${webhookStatusIsErr ? 'text-red-400' : 'text-emerald-400'}`}>
+                    {webhookStatusMsg}
+                  </p>
+                )}
               </div>
 
               <button
                 onClick={async () => {
-                  await apiFetch(`/api/sites/${site.id}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify({
-                      fullThresholdPct: fullThreshold,
-                      allowDriverSelfDispatch: allowSelfDispatch,
-                      webhookUrl: webhookUrl.trim() || null,
-                    }),
-                  });
-                  setWebhookStatusMsg('Saved site settings!');
-                  onRefreshOverview();
+                  try {
+                    await apiFetch(`/api/sites/${site.id}`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({
+                        fullThresholdPct: fullThreshold,
+                        allowDriverSelfDispatch: allowSelfDispatch,
+                        webhookUrl: webhookUrl.trim() || null,
+                      }),
+                    });
+                    setWebhookStatusIsErr(false);
+                    setWebhookStatusMsg('Saved site settings!');
+                    onRefreshOverview();
+                  } catch (e: any) {
+                    setWebhookStatusIsErr(true);
+                    setWebhookStatusMsg(`Save failed: ${e.message}`);
+                  }
                 }}
                 className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold"
               >
@@ -808,13 +828,18 @@ export const RightPanels: React.FC<Props> = ({
                         <span className="text-emerald-300 font-mono">{u.role}</span> • {u.email}
                       </div>
                     </div>
-                    {(isSuperAdmin || u.role !== 'SITE_ADMIN') && (
+                    {u.id !== user.id && (isSuperAdmin || u.role !== 'SITE_ADMIN') && (
                       <button
                         onClick={async () => {
-                          await apiFetch(`/api/sites/${site.id}/users/${u.id}`, { method: 'DELETE' });
-                          const r = await apiFetch<{ users: any[] }>(`/api/sites/${site.id}/users`);
-                          setSiteUsers(r.users);
-                          onRefreshOverview();
+                          setTeamErrMsg(null);
+                          try {
+                            await apiFetch(`/api/sites/${site.id}/users/${u.id}`, { method: 'DELETE' });
+                            const r = await apiFetch<{ users: any[] }>(`/api/sites/${site.id}/users`);
+                            setSiteUsers(r.users);
+                            onRefreshOverview();
+                          } catch (err: any) {
+                            setTeamErrMsg(err.message);
+                          }
                         }}
                         className="p-1 text-slate-400 hover:text-red-400"
                       >
@@ -825,25 +850,36 @@ export const RightPanels: React.FC<Props> = ({
                 ))}
               </div>
 
+              {teamErrMsg && (
+                <div className="p-2 rounded-lg bg-red-500/15 border border-red-500/30 text-[11px] text-red-300">
+                  {teamErrMsg}
+                </div>
+              )}
+
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (!newUserEmail || !newUserName) return;
-                  await apiFetch(`/api/sites/${site.id}/users`, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                      email: newUserEmail,
-                      fullName: newUserName,
-                      password: 'password123',
-                      role: newUserRole,
-                      assignedTruckId: newUserRole === 'COLLECTOR' ? newUserTruckId || null : null,
-                    }),
-                  });
-                  setNewUserEmail('');
-                  setNewUserName('');
-                  const r = await apiFetch<{ users: any[] }>(`/api/sites/${site.id}/users`);
-                  setSiteUsers(r.users);
-                  onRefreshOverview();
+                  setTeamErrMsg(null);
+                  try {
+                    await apiFetch(`/api/sites/${site.id}/users`, {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        email: newUserEmail,
+                        fullName: newUserName,
+                        password: 'password123',
+                        role: newUserRole,
+                        assignedTruckId: newUserRole === 'COLLECTOR' ? newUserTruckId || null : null,
+                      }),
+                    });
+                    setNewUserEmail('');
+                    setNewUserName('');
+                    const r = await apiFetch<{ users: any[] }>(`/api/sites/${site.id}/users`);
+                    setSiteUsers(r.users);
+                    onRefreshOverview();
+                  } catch (err: any) {
+                    setTeamErrMsg(err.message);
+                  }
                 }}
                 className="space-y-2 pt-2 border-t border-slate-800"
               >

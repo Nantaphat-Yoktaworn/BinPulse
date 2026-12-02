@@ -18,10 +18,25 @@ export async function pwaFetch<T = any>(path: string, options: RequestInit = {})
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(path, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(path, { ...options, headers });
+  } catch (networkErr: any) {
+    const err: any = new Error(networkErr?.message || 'Network unavailable');
+    err.isNetworkError = true;
+    throw err;
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || data.error || `HTTP ${res.status}`);
+    if (res.status === 401 && !path.startsWith('/api/auth/login')) {
+      window.dispatchEvent(new CustomEvent('binpulse:pwa-unauthorized'));
+    }
+    const err: any = new Error(data.message || data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.code = data.error;
+    err.isNetworkError = false;
+    throw err;
   }
   return data as T;
 }
@@ -41,6 +56,8 @@ export interface QueuedStopAction {
 
 export function enqueueOfflineAction(action: QueuedStopAction): void {
   const list = getOfflineQueue();
+  // Avoid duplicate consecutive actions on the exact same endpoint
+  if (list.some((item) => item.path === action.path)) return;
   list.push(action);
   localStorage.setItem(QUEUE_KEY, JSON.stringify(list));
 }
@@ -65,8 +82,12 @@ export async function flushOfflineQueue(): Promise<number> {
         body: item.body ? JSON.stringify(item.body) : undefined,
       });
       flushed++;
-    } catch {
-      remaining.push(item);
+    } catch (err: any) {
+      // Keep item only on transient network or gateway errors; drop permanent 4xx errors
+      const status = err?.status;
+      if (err?.isNetworkError || status === 408 || status === 429 || (status >= 500 && status <= 599)) {
+        remaining.push(item);
+      }
     }
   }
   localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));

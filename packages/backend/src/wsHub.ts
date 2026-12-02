@@ -36,6 +36,10 @@ export function setLiveTruckPosition(pos: LiveTruckPosition): void {
   broadcastToSite(pos.siteId, { type: 'truck:position', data: pos });
 }
 
+export function removeLiveTruckPosition(truckId: string): void {
+  liveTruckPositions.delete(truckId);
+}
+
 export function getLiveTruckPositionsForSite(siteId: string): LiveTruckPosition[] {
   return Array.from(liveTruckPositions.values()).filter((p) => p.siteId === siteId);
 }

@@ -10,6 +10,7 @@ import { assertSiteAccess, extractBearerUser, requireRoles } from './auth.js';
 import {
   buildRouteSummaryFromPlan,
   loadHydratedRoutePlan,
+  mapAlertRow,
   mapBinRow,
   mapSiteRow,
   mapTruckRow,
@@ -20,6 +21,7 @@ import {
   setLiveTruckPosition,
 } from './wsHub.js';
 import { dispatchAlertAndWebhook } from './mqttWorker.js';
+import { isValidLatLng } from './webhookSecurity.js';
 
 async function finalizeRouteRecord(routeId: string): Promise<void> {
   // Mark any remaining pending stops as skipped (Route.md Section 4.7)
@@ -46,6 +48,65 @@ async function finalizeRouteRecord(routeId: string): Promise<void> {
       [summary.actualDistanceKm, JSON.stringify(summary), routeId]
     );
   }
+}
+
+/**
+ * Reconciles any active route for a site when a bin is deleted so routes/trips
+ * never stay stuck in 'active' with zero remaining or zero pending stops.
+ */
+export async function reconcileActiveRouteAfterAssetChange(siteId: string): Promise<void> {
+  const activeRes = await pool.query<{ id: string }>(
+    `SELECT id FROM routes WHERE site_id = $1 AND status = 'active' ORDER BY started_at DESC LIMIT 1`,
+    [siteId]
+  );
+  if ((activeRes.rowCount ?? 0) === 0) return;
+  const routeId = activeRes.rows[0].id;
+
+  // Remove trips whose stops were all cascade-deleted
+  await pool.query(
+    `DELETE FROM route_trips rt
+     WHERE rt.route_id = $1
+       AND NOT EXISTS (SELECT 1 FROM route_stops rs WHERE rs.trip_id = rt.id)`,
+    [routeId]
+  );
+
+  // Complete any remaining trips that now have 0 pending stops
+  await pool.query(
+    `UPDATE route_trips rt
+     SET status = 'completed', completed_at = COALESCE(completed_at, NOW())
+     WHERE rt.route_id = $1
+       AND rt.status != 'completed'
+       AND NOT EXISTS (
+         SELECT 1 FROM route_stops rs WHERE rs.trip_id = rt.id AND rs.status = 'pending'
+       )`,
+    [routeId]
+  );
+
+  const countsRes = await pool.query<{ total_cnt: number; pending_cnt: number }>(
+    `SELECT COUNT(*)::int AS total_cnt,
+            COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_cnt
+     FROM route_stops
+     WHERE route_id = $1`,
+    [routeId]
+  );
+  const totalCnt = countsRes.rows[0]?.total_cnt ?? 0;
+  const pendingCnt = countsRes.rows[0]?.pending_cnt ?? 0;
+
+  if (totalCnt === 0) {
+    await pool.query(
+      `UPDATE routes SET status = 'cancelled', finished_at = NOW() WHERE id = $1`,
+      [routeId]
+    );
+    broadcastToSite(siteId, { type: 'route:updated', data: null });
+    return;
+  }
+
+  if (pendingCnt === 0) {
+    await finalizeRouteRecord(routeId);
+  }
+
+  const hydrated = await loadHydratedRoutePlan(routeId);
+  broadcastToSite(siteId, { type: 'route:updated', data: hydrated });
 }
 
 export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise<void> {
@@ -280,13 +341,17 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
     if (!assertSiteAccess(actor, siteId, reply)) return;
 
     const body = (req.body ?? {}) as { collectorId?: string | null; truckId?: string | null };
-    await pool.query(
-      `UPDATE route_trips SET
+    const upd = await pool.query(
+      `UPDATE route_trips rt SET
          assigned_collector_id = $1,
-         truck_id = COALESCE($2, truck_id)
-       WHERE id = $3 AND route_id = $4`,
-      [body.collectorId ?? null, body.truckId ?? null, tripId, routeId]
+         truck_id = COALESCE($2, rt.truck_id)
+       FROM routes r
+       WHERE rt.id = $3 AND rt.route_id = $4 AND r.id = rt.route_id AND r.site_id = $5`,
+      [body.collectorId ?? null, body.truckId ?? null, tripId, routeId, siteId]
     );
+    if ((upd.rowCount ?? 0) === 0) {
+      return reply.code(404).send({ error: 'TRIP_NOT_FOUND' });
+    }
     const updated = await loadHydratedRoutePlan(routeId);
     broadcastToSite(siteId, { type: 'route:updated', data: updated });
     return { route: updated };
@@ -340,15 +405,23 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
     );
 
     // Auto-resolve any open overflow alerts for this emptied bin
-    await pool.query(
+    const resolvedAlertsRes = await pool.query(
       `UPDATE alerts SET status = 'resolved', resolved_at = NOW()
-       WHERE bin_id = $1 AND alert_type = 'OVERFLOW' AND status != 'resolved'`,
+       WHERE bin_id = $1 AND alert_type = 'OVERFLOW' AND status != 'resolved'
+       RETURNING *`,
       [binId]
     );
 
     const updatedBinRes = await pool.query(`SELECT * FROM bins WHERE id = $1`, [binId]);
     if ((updatedBinRes.rowCount ?? 0) > 0) {
-      broadcastToSite(siteId, { type: 'bin:collected', data: mapBinRow(updatedBinRes.rows[0]) });
+      const binDto = mapBinRow(updatedBinRes.rows[0]);
+      broadcastToSite(siteId, { type: 'bin:collected', data: binDto });
+      for (const alRow of resolvedAlertsRes.rows) {
+        broadcastToSite(siteId, {
+          type: 'alert:updated',
+          data: mapAlertRow({ ...alRow, bin_code: binDto.code }),
+        });
+      }
     }
 
     // Check if trip or entire route is finished (T8)
@@ -401,6 +474,10 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
     }
 
     await pool.query(`UPDATE route_stops SET status = 'skipped', skip_reason = $1 WHERE id = $2`, [reason, stop.id]);
+    await pool.query(
+      `UPDATE route_trips SET status = 'in_progress', started_at = COALESCE(started_at, NOW()) WHERE id = $1 AND status = 'assigned'`,
+      [stop.trip_id]
+    );
 
     if (reason === 'damaged_bin' || reason === 'blocked_access') {
       await dispatchAlertAndWebhook({
@@ -413,6 +490,14 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
         titleTh: `พนักงานข้ามจุดเก็บ ${stop.code} (${reason === 'damaged_bin' ? 'ถังชำรุด' : 'รถเข้าไม่ได้'})`,
         detail: `Field driver ${user.fullName} skipped ${stop.name_en} with reason: ${reason}.`,
       });
+    }
+
+    const pendingTripRes = await pool.query(
+      `SELECT COUNT(*)::int AS cnt FROM route_stops WHERE trip_id = $1 AND status = 'pending'`,
+      [stop.trip_id]
+    );
+    if ((pendingTripRes.rows[0]?.cnt ?? 0) === 0) {
+      await pool.query(`UPDATE route_trips SET status = 'completed', completed_at = NOW() WHERE id = $1`, [stop.trip_id]);
     }
 
     const pendingRouteRes = await pool.query(
@@ -435,6 +520,18 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
     const { siteId, routeId } = req.params as { siteId: string; routeId: string };
     if (!assertSiteAccess(user, siteId, reply)) return;
 
+    const existing = await pool.query<{ status: string }>(
+      `SELECT status FROM routes WHERE id = $1 AND site_id = $2`,
+      [routeId, siteId]
+    );
+    if ((existing.rowCount ?? 0) === 0) {
+      return reply.code(404).send({ error: 'ROUTE_NOT_FOUND' });
+    }
+    if (existing.rows[0].status !== 'active') {
+      const currentPlan = await loadHydratedRoutePlan(routeId);
+      return { route: currentPlan, idempotentNoOp: true };
+    }
+
     await finalizeRouteRecord(routeId);
     const hydrated = await loadHydratedRoutePlan(routeId);
     broadcastToSite(siteId, { type: 'route:updated', data: hydrated });
@@ -448,16 +545,19 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
     const { siteId, routeId } = req.params as { siteId: string; routeId: string };
     if (!assertSiteAccess(actor, siteId, reply)) return;
 
-    await pool.query(
-      `UPDATE routes SET status = 'cancelled', finished_at = NOW() WHERE id = $1 AND site_id = $2`,
+    const upd = await pool.query(
+      `UPDATE routes SET status = 'cancelled', finished_at = COALESCE(finished_at, NOW()) WHERE id = $1 AND site_id = $2`,
       [routeId, siteId]
     );
+    if ((upd.rowCount ?? 0) === 0) {
+      return reply.code(404).send({ error: 'ROUTE_NOT_FOUND' });
+    }
     const hydrated = await loadHydratedRoutePlan(routeId);
     broadcastToSite(siteId, { type: 'route:updated', data: hydrated });
     return { route: hydrated };
   });
 
-  // Live Truck GPS Location Update (from Collector Mobile PWA or Demo Drive)
+  // Live Truck GPS Location Update (from Collector Mobile PWA)
   app.post('/api/sites/:siteId/trucks/:truckId/location', async (req, reply) => {
     const user = extractBearerUser(req, reply);
     if (!user) return;
@@ -471,13 +571,13 @@ export async function registerRoutingAndSimRoutes(app: FastifyInstance): Promise
       tripId?: string | null;
       source?: 'device_gps' | 'simulated';
     };
+    if (!isValidLatLng(body.lat, body.lng)) {
+      return reply.code(400).send({ error: 'INVALID_COORDS', message: 'Valid GPS latitude and longitude required' });
+    }
     const lat = Number(body.lat);
     const lng = Number(body.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return reply.code(400).send({ error: 'INVALID_COORDS' });
-    }
-    const headingDeg = Number(body.headingDeg ?? 0);
-    const source = body.source ?? 'device_gps';
+    const headingDeg = Number.isFinite(Number(body.headingDeg)) ? Number(body.headingDeg) : 0;
+    const source = body.source === 'simulated' ? 'simulated' : 'device_gps';
 
     const trkRes = await pool.query(
       `UPDATE trucks SET

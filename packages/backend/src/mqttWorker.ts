@@ -11,6 +11,8 @@ import {
   type ZoneType,
 } from '@binpulse/shared';
 import { pool } from './db.js';
+import { mapAlertRow } from './mappers.js';
+import { postSafeExternalWebhook } from './webhookSecurity.js';
 import { broadcastToSite, recordRecentPacket } from './wsHub.js';
 
 const MQTT_URL = process.env.MQTT_URL ?? 'mqtt://localhost:1883';
@@ -48,27 +50,23 @@ export async function dispatchAlertAndWebhook(params: {
   const siteName = siteRes.rows[0]?.name_en ?? 'BinPulse Site';
   let webhookSent = false;
 
-  if (webhookUrl && webhookUrl.startsWith('http')) {
+  if (webhookUrl) {
     try {
       const emoji = params.severity === 'critical' ? '🚨🔥' : '⚠️';
       // Compatible with both Discord Webhooks (`content`) and generic Slack/HTTP webhooks (`text`)
       const message = `${emoji} **[BinPulse ${params.severity.toUpperCase()}]** (${siteName}) — **${params.titleEn}**\n${params.detail}`;
-      const resp = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          content: message,
-          text: message,
-          event: params.alertType,
-          severity: params.severity,
-          site: siteName,
-          binCode: params.binCode,
-          timestamp: new Date().toISOString(),
-        }),
+      const resp = await postSafeExternalWebhook(webhookUrl, {
+        content: message,
+        text: message,
+        event: params.alertType,
+        severity: params.severity,
+        site: siteName,
+        binCode: params.binCode,
+        timestamp: new Date().toISOString(),
       });
       webhookSent = resp.ok;
-    } catch (err) {
-      console.warn('[webhook] Failed sending outbound alert webhook:', err);
+    } catch (err: any) {
+      console.warn('[webhook] Failed sending outbound alert webhook:', err?.message ?? err);
     }
   }
 
@@ -112,10 +110,17 @@ export async function dispatchAlertAndWebhook(params: {
 }
 
 async function handleLoRaUplink(event: ChirpStackUplinkEvent): Promise<void> {
-  const devEui = event.deviceInfo?.devEui?.toUpperCase();
-  if (!devEui || !event.dataHex) return;
+  const devEui = typeof event.deviceInfo?.devEui === 'string' ? event.deviceInfo.devEui.trim().toUpperCase() : '';
+  if (!devEui || typeof event.dataHex !== 'string' || !event.dataHex.trim()) return;
 
-  const decoded = decodeBinPayloadBytes(hexToBytes(event.dataHex));
+  let decoded;
+  try {
+    decoded = decodeBinPayloadBytes(hexToBytes(event.dataHex));
+    decoded.fillPct = Math.max(0, Math.min(100, Math.round(decoded.fillPct)));
+  } catch (err: any) {
+    console.warn(`[mqtt] Ignoring malformed payload from ${devEui}:`, err?.message ?? err);
+    return;
+  }
 
   const binRes = await pool.query<{
     id: string;
@@ -149,7 +154,8 @@ async function handleLoRaUplink(event: ChirpStackUplinkEvent): Promise<void> {
   const gatewayIds = rxSorted.map((r) => r.gatewayId);
   const gatewayNames = rxSorted.map((r) => r.gatewayName ?? r.gatewayId);
 
-  const uplinkTime = event.time ? new Date(event.time) : new Date();
+  const parsedTime = event.time ? new Date(event.time) : new Date();
+  const uplinkTime = Number.isNaN(parsedTime.getTime()) ? new Date() : parsedTime;
   let updatedVelocity = bin.fill_rate_pct_hr;
   if (bin.last_telemetry_at && decoded.fillPct >= bin.fill_pct) {
     const dtHours = Math.max(0.05, (uplinkTime.getTime() - new Date(bin.last_telemetry_at).getTime()) / 3600000);
@@ -309,6 +315,28 @@ async function handleLoRaUplink(event: ChirpStackUplinkEvent): Promise<void> {
       titleTh: `แบตเตอรี่เซนเซอร์ต่ำ ${bin.code} (${(decoded.vbatMv / 1000).toFixed(2)}V)`,
       detail: `ER26500 battery voltage dropped to ${decoded.vbatMv} mV on ${bin.name_en} (${devEui}). Schedule replacement.`,
     });
+  }
+
+  // Auto-resolve recovered bin alerts when fresh sensor telemetry returns to healthy ranges
+  const recoveredTypes: AlertType[] = [];
+  if (decoded.fillPct < (bin.full_threshold_pct ?? 80)) recoveredTypes.push('OVERFLOW');
+  if (decoded.tempC < 50 && decoded.msgType !== 1 && !decoded.flags.highTemp) recoveredTypes.push('FIRE_RISK');
+  if (decoded.vbatMv >= 3350 && !decoded.flags.lowBattery) recoveredTypes.push('LOW_BATTERY');
+
+  if (recoveredTypes.length > 0) {
+    const resolvedRes = await pool.query(
+      `UPDATE alerts
+       SET status = 'resolved', resolved_at = NOW()
+       WHERE site_id = $1 AND bin_id = $2 AND alert_type = ANY($3::text[]) AND status != 'resolved'
+       RETURNING *`,
+      [bin.site_id, bin.id, recoveredTypes]
+    );
+    for (const row of resolvedRes.rows) {
+      broadcastToSite(bin.site_id, {
+        type: 'alert:updated',
+        data: mapAlertRow({ ...row, bin_code: bin.code }),
+      });
+    }
   }
 }
 

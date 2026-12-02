@@ -173,8 +173,8 @@ export async function registerAuthAndUserRoutes(app: FastifyInstance): Promise<v
     const fullName = (body.fullName ?? '').trim();
     const targetRole = body.role ?? 'SITE_OPERATOR';
 
-    if (!email || !fullName) {
-      return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Email and Full Name are required' });
+    if (!email || !fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Valid email and Full Name are required' });
     }
 
     if (actor.role === 'SITE_ADMIN' && !['SITE_OPERATOR', 'COLLECTOR'].includes(targetRole)) {
@@ -228,6 +228,9 @@ export async function registerAuthAndUserRoutes(app: FastifyInstance): Promise<v
     if (!actor) return;
     const { siteId, userId } = req.params as { siteId: string; userId: string };
     if (!assertSiteAccess(actor, siteId, reply)) return;
+    if (userId === actor.id) {
+      return reply.code(400).send({ error: 'CANNOT_DELETE_SELF', message: 'You cannot remove your own active account' });
+    }
 
     const targetRes = await pool.query(`SELECT role FROM users WHERE id = $1`, [userId]);
     if (targetRes.rowCount === 0) {

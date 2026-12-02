@@ -26,7 +26,14 @@ import {
   broadcastToSite,
   getLiveTruckPositionsForSite,
   getRecentPacketsForSite,
+  removeLiveTruckPosition,
 } from './wsHub.js';
+import { reconcileActiveRouteAfterAssetChange } from './apiRoutingAndSim.js';
+import {
+  isValidLatLng,
+  postSafeExternalWebhook,
+  validateWebhookUrlFormat,
+} from './webhookSecurity.js';
 
 /**
  * Re-evaluates RF link connectivity for all active bins in a site whenever gateways are added, edited, toggled, or deleted.
@@ -104,7 +111,7 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     const nameTh = (body.nameTh ?? nameEn).trim();
     const centerLat = Number(body.centerLat ?? 13.7563);
     const centerLng = Number(body.centerLng ?? 100.5018);
-    if (!nameEn || !Number.isFinite(centerLat) || !Number.isFinite(centerLng)) {
+    if (!nameEn || !isValidLatLng(centerLat, centerLng)) {
       return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Site name and valid coordinates required' });
     }
 
@@ -117,6 +124,9 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     const envProfile: EnvProfile = body.defaultEnvProfile ?? 'campus';
     const depotLat = Number(body.depotLat ?? centerLat);
     const depotLng = Number(body.depotLng ?? centerLng);
+    if (!isValidLatLng(depotLat, depotLng)) {
+      return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Valid depot coordinates required' });
+    }
 
     const ins = await pool.query(
       `INSERT INTO sites (
@@ -187,6 +197,34 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       webhookUrl: string | null;
     }>;
 
+    if (body.depotLat != null || body.depotLng != null) {
+      if (!isValidLatLng(body.depotLat, body.depotLng)) {
+        return reply.code(400).send({ error: 'INVALID_COORDS', message: 'Valid depot latitude and longitude required' });
+      }
+    }
+
+    let normalizedWebhook: string | null = null;
+    const hasWebhookField = 'webhookUrl' in body;
+    if (hasWebhookField && body.webhookUrl && body.webhookUrl.trim()) {
+      const check = validateWebhookUrlFormat(body.webhookUrl);
+      if (!check.ok || !check.normalizedUrl) {
+        return reply.code(400).send({
+          error: 'INVALID_WEBHOOK_URL',
+          message: check.reason ?? 'Invalid external HTTPS webhook URL',
+        });
+      }
+      normalizedWebhook = check.normalizedUrl;
+    }
+
+    const clampedThreshold =
+      body.fullThresholdPct != null && Number.isFinite(Number(body.fullThresholdPct))
+        ? Math.max(20, Math.min(100, Math.round(Number(body.fullThresholdPct))))
+        : null;
+    const clampedGuard =
+      body.overflowGuardPct != null && Number.isFinite(Number(body.overflowGuardPct))
+        ? Math.max(20, Math.min(100, Math.round(Number(body.overflowGuardPct))))
+        : null;
+
     const upd = await pool.query(
       `UPDATE sites SET
          name_en = COALESCE($1, name_en),
@@ -201,17 +239,17 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
          webhook_url = CASE WHEN $10::boolean THEN $11 ELSE webhook_url END
        WHERE id = $12 RETURNING *`,
       [
-        body.nameEn ?? null,
-        body.nameTh ?? null,
+        body.nameEn?.trim() || null,
+        body.nameTh?.trim() || null,
         body.depotLat ?? null,
         body.depotLng ?? null,
-        body.depotNameEn ?? null,
-        body.depotNameTh ?? null,
-        body.fullThresholdPct ?? null,
-        body.overflowGuardPct ?? null,
+        body.depotNameEn?.trim() || null,
+        body.depotNameTh?.trim() || null,
+        clampedThreshold,
+        clampedGuard,
         body.allowDriverSelfDispatch ?? null,
-        'webhookUrl' in body,
-        body.webhookUrl ?? null,
+        hasWebhookField,
+        normalizedWebhook,
         siteId,
       ]
     );
@@ -221,7 +259,7 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     return { site };
   });
 
-  // Test Outbound Discord / Slack / HTTP Webhook
+  // Test Outbound Discord / Slack / HTTPS Webhook (SSRF-hardened)
   app.post('/api/sites/:siteId/test-webhook', async (req, reply) => {
     const actor = requireRoles(req, reply, ['SUPER_ADMIN', 'SITE_ADMIN']);
     if (!actor) return;
@@ -233,20 +271,28 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     if (siteRes.rowCount === 0) return reply.code(404).send({ error: 'SITE_NOT_FOUND' });
 
     const targetUrl = (body.webhookUrl ?? siteRes.rows[0].webhook_url ?? '').trim();
-    if (!targetUrl.startsWith('http')) {
-      return reply.code(400).send({ error: 'NO_WEBHOOK_URL', message: 'Please configure a valid http/https webhook URL first' });
+    if (!targetUrl) {
+      return reply.code(400).send({ error: 'NO_WEBHOOK_URL', message: 'Please configure an https:// webhook URL first' });
+    }
+
+    const check = validateWebhookUrlFormat(targetUrl);
+    if (!check.ok || !check.normalizedUrl) {
+      return reply.code(400).send({
+        error: 'INVALID_WEBHOOK_URL',
+        message: check.reason ?? 'Invalid external HTTPS webhook URL',
+      });
     }
 
     const msg = `✅ **[BinPulse Webhook Test]** Connected to **${siteRes.rows[0].name_en}**! Critical LoRaWAN Fire (>60°C) & Overflow (≥95%) alerts will be delivered here in real time.`;
     try {
-      const resp = await fetch(targetUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: msg, text: msg }),
-      });
+      const resp = await postSafeExternalWebhook(check.normalizedUrl, { content: msg, text: msg });
       return { ok: resp.ok, status: resp.status };
     } catch (err: any) {
-      return reply.code(502).send({ error: 'WEBHOOK_FAILED', message: err.message });
+      const errMsg = String(err?.message ?? 'Webhook delivery failed');
+      if (errMsg.includes('restricted internal IP') || errMsg.includes('Blocked unsafe')) {
+        return reply.code(400).send({ error: 'INVALID_WEBHOOK_URL', message: errMsg });
+      }
+      return reply.code(502).send({ error: 'WEBHOOK_FAILED', message: errMsg });
     }
   });
 
@@ -402,7 +448,7 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
 
     const lat = Number(body.lat);
     const lng = Number(body.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    if (!isValidLatLng(lat, lng)) {
       return reply.code(400).send({ error: 'INVALID_COORDS', message: 'Valid map coordinates are required' });
     }
 
@@ -465,9 +511,12 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       const displayNameTh = (body.nameTh ?? '').trim() || displayNameEn;
       const code = (body.code ?? '').trim() || serialNumber;
       const zoneType: ZoneType = body.zoneType ?? 'academic';
-      const capacityLiters = Number(body.capacityLiters ?? 240);
-      const binHeightMm = Number(body.binHeightMm ?? 980);
-      const fillPct = Math.max(0, Math.min(100, Math.round(Number(body.initialFillPct ?? 15))));
+      const rawCap = Number(body.capacityLiters ?? 240);
+      const rawHeight = Number(body.binHeightMm ?? 980);
+      const capacityLiters = Number.isFinite(rawCap) ? Math.max(20, Math.min(20000, Math.round(rawCap))) : 240;
+      const binHeightMm = Number.isFinite(rawHeight) ? Math.max(200, Math.min(5000, Math.round(rawHeight))) : 980;
+      const rawInitFill = Number(body.initialFillPct ?? 15);
+      const fillPct = Number.isFinite(rawInitFill) ? Math.max(0, Math.min(100, Math.round(rawInitFill))) : 15;
       const distMm = fillPctToDistanceMm(fillPct, binHeightMm);
 
       const gwRes = await client.query(`SELECT * FROM gateways WHERE site_id = $1`, [siteId]);
@@ -552,8 +601,13 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     if (existingRes.rowCount === 0) return reply.code(404).send({ error: 'BIN_NOT_FOUND' });
     const cur = existingRes.rows[0];
 
-    const nextLat = body.lat != null && Number.isFinite(Number(body.lat)) ? Number(body.lat) : Number(cur.lat);
-    const nextLng = body.lng != null && Number.isFinite(Number(body.lng)) ? Number(body.lng) : Number(cur.lng);
+    if (body.lat != null || body.lng != null) {
+      if (!isValidLatLng(body.lat ?? cur.lat, body.lng ?? cur.lng)) {
+        return reply.code(400).send({ error: 'INVALID_COORDS', message: 'Valid bin coordinates are required' });
+      }
+    }
+    const nextLat = body.lat != null ? Number(body.lat) : Number(cur.lat);
+    const nextLng = body.lng != null ? Number(body.lng) : Number(cur.lng);
 
     const gwRes = await pool.query(`SELECT * FROM gateways WHERE site_id = $1`, [siteId]);
     const gateways = gwRes.rows.map(mapGatewayRow);
@@ -617,6 +671,7 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       [del.rows[0].dev_eui]
     );
     broadcastToSite(siteId, { type: 'bin:deleted', data: { binId } });
+    await reconcileActiveRouteAfterAssetChange(siteId);
     return { ok: true };
   });
 
@@ -674,7 +729,7 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
 
     const lat = Number(body.lat);
     const lng = Number(body.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    if (!isValidLatLng(lat, lng)) {
       return reply.code(400).send({ error: 'INVALID_COORDS', message: 'Valid gateway coordinates required' });
     }
 
@@ -722,6 +777,10 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       }
 
       const name = (body.name ?? '').trim() || serialNumber;
+      const rawAntHeight = Number(body.antennaHeightM ?? 25);
+      const rawTxGain = Number(body.txGainDbi ?? 5.8);
+      const antennaHeightM = Number.isFinite(rawAntHeight) ? Math.max(1, Math.min(300, rawAntHeight)) : 25;
+      const txGainDbi = Number.isFinite(rawTxGain) ? Math.max(0, Math.min(30, rawTxGain)) : 5.8;
       const ins = await client.query(
         `INSERT INTO gateways (
           site_id, serial_number, gateway_eui, name, lat, lng, antenna_height_m, tx_gain_dbi, env_profile, backhaul_type, is_online
@@ -733,8 +792,8 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
           name,
           lat,
           lng,
-          Number(body.antennaHeightM ?? 25),
-          Number(body.txGainDbi ?? 5.8),
+          antennaHeightM,
+          txGainDbi,
           body.envProfile ?? 'campus',
           body.backhaulType ?? 'ethernet_poe',
         ]
@@ -830,11 +889,11 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
       [
         siteId,
         name,
-        (body.licensePlate ?? 'NEW-TRK').trim(),
-        Number(body.capacityLiters ?? 2400),
+        (body.licensePlate ?? 'NEW-TRK').trim() || 'NEW-TRK',
+        Math.max(50, Math.min(50000, Math.round(Number(body.capacityLiters ?? 2400) || 2400))),
         Number(body.costPerKmThb ?? 4.2),
         Number(body.co2KgPerKm ?? 0.27),
-        Number(body.avgSpeedKmh ?? 24),
+        Math.max(5, Math.min(120, Number(body.avgSpeedKmh ?? 24) || 24)),
         depotLat,
         depotLng,
       ]
@@ -851,6 +910,7 @@ export async function registerSitesAndAssetsRoutes(app: FastifyInstance): Promis
     if (!assertSiteAccess(actor, siteId, reply)) return;
 
     await pool.query(`DELETE FROM trucks WHERE id = $1 AND site_id = $2`, [truckId, siteId]);
+    removeLiveTruckPosition(truckId);
     broadcastToSite(siteId, { type: 'truck:deleted', data: { truckId } });
     return { ok: true };
   });
